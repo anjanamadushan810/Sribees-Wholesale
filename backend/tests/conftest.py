@@ -1,5 +1,6 @@
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import pytest
 from alembic.config import Config
@@ -20,6 +21,7 @@ os.environ["ADMIN_PASSWORD"] = ADMIN["password"]
 from app.core.db import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.services.login_limit import login_limiter  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -32,6 +34,7 @@ def empty_database(tables: None) -> None:
     names = ", ".join(table.name for table in Base.metadata.sorted_tables)
     with engine.begin() as connection:
         connection.execute(text(f"TRUNCATE {names}"))
+    login_limiter.reset()
 
 
 @pytest.fixture
@@ -44,3 +47,44 @@ def db() -> Iterator[Session]:
 def client() -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         yield test_client
+
+
+class Api:
+    """Calls the API as one logged-in user."""
+
+    def __init__(self, client: TestClient, username: str, password: str) -> None:
+        response = client.post(
+            "/api/v1/auth/login", json={"username": username, "password": password}
+        )
+        assert response.status_code == 200, response.text
+        self.client = client
+        self.user = response.json()["user"]
+        self.headers = {"Authorization": f"Bearer {response.json()['token']}"}
+
+    def __call__(self, method: str, path: str, status: int = 200, **kwargs: Any) -> Any:
+        response = self.client.request(method, f"/api/v1{path}", headers=self.headers, **kwargs)
+        assert response.status_code == status, response.text
+        return response.json() if response.content else None
+
+
+SHOP_PASSWORD = "shop-pass"
+
+
+@pytest.fixture
+def admin(client: TestClient) -> Api:
+    return Api(client, **ADMIN)
+
+
+@pytest.fixture
+def new_shop(client: TestClient, admin: Api) -> Callable[[str], Api]:
+    def create(username: str) -> Api:
+        body = {"username": username, "password": SHOP_PASSWORD, "shop_name": f"{username} stores"}
+        admin("POST", "/shops", 201, json=body)
+        return Api(client, username, SHOP_PASSWORD)
+
+    return create
+
+
+@pytest.fixture
+def shop(new_shop: Callable[[str], Api]) -> Api:
+    return new_shop("nimal")

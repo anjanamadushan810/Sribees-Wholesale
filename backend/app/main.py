@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.api import auth, shops
 from app.core.config import settings
 from app.core.db import SessionLocal, get_db
 from app.services.accounts import ensure_admin
@@ -24,6 +25,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Sribees Wholesale API", lifespan=lifespan)
+for module in (auth, shops):
+    app.include_router(module.router, prefix="/api/v1")
 
 
 @app.get("/health")
