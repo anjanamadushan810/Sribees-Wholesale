@@ -1,4 +1,5 @@
 import os
+import tempfile
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -15,6 +16,7 @@ if not (make_url(os.environ["DATABASE_URL"]).database or "").endswith("_test"):
     raise RuntimeError("Tests empty the database: DATABASE_URL must name one ending in _test")
 
 ADMIN = {"username": "admin", "password": "admin-pass-1"}
+os.environ["MEDIA_ROOT"] = tempfile.mkdtemp(prefix="wholesale-media-")
 os.environ["ADMIN_USERNAME"] = ADMIN["username"]
 os.environ["ADMIN_PASSWORD"] = ADMIN["password"]
 
@@ -68,6 +70,18 @@ class Api:
 
 
 SHOP_PASSWORD = "shop-pass"
+
+
+def add_product(admin: Api, name: str = "Soap", stock: int = 10, price: str = "80.00") -> dict:
+    body = {
+        "name": name,
+        "size_value": "100",
+        "size_unit": "g",
+        "shop_price": price,
+        "mrp": "100.00",
+        "stock_qty": stock,
+    }
+    return admin("POST", "/products", 201, json=body)
 
 
 @pytest.fixture

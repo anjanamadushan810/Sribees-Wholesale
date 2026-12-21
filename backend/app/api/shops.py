@@ -49,8 +49,10 @@ def list_shops(db: Db, search: str = "", limit: Limit = 50, offset: Offset = 0) 
     for word in search.split():
         shops = shops.where(
             or_(
-                column.icontains(word, autoescape=True)
-                for column in (User.shop_name, User.owner_name, User.username, User.phone)
+                User.shop_name.icontains(word, autoescape=True),
+                User.owner_name.icontains(word, autoescape=True),
+                User.username.icontains(word, autoescape=True),
+                User.phone.icontains(word, autoescape=True),
             )
         )
     total = db.scalar(select(func.count()).select_from(shops.subquery()))

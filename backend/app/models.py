@@ -84,6 +84,15 @@ class Product(Base):
     stock_qty: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
 
+    @property
+    def size_text(self) -> str:
+        """For example "500 g" or "1.5 l"."""
+        return f"{self.size_value.normalize():f} {self.size_unit}"
+
+    @property
+    def photo_url(self) -> str | None:
+        return f"/media/{self.photo_path}" if self.photo_path else None
+
 
 class Order(Base):
     __tablename__ = "orders"

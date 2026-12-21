@@ -11,8 +11,10 @@ dependencies = [
     "alembic==1.15.2",
     "argon2-cffi==23.1.0",
     "fastapi==0.115.12",
+    "pillow==11.2.1",
     "psycopg[binary]==3.2.6",
     "pydantic-settings==2.9.1",
+    "python-multipart==0.0.20",
     "sqlalchemy==2.0.40",
     "uvicorn[standard]==0.34.2",
 ]

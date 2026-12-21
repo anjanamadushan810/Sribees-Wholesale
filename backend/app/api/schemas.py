@@ -30,6 +30,19 @@ class UserOut(Output):
     owner_name: str
 
 
+class ProductOut(Output):
+    id: uuid.UUID
+    name: str
+    size_value: Decimal
+    size_unit: str
+    size_text: str
+    photo_url: str | None
+    shop_price: Decimal
+    mrp: Decimal
+    stock_qty: int
+    is_active: bool
+
+
 class ShopOut(UserOut):
     phone: str
     address: str
