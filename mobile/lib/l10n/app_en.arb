@@ -174,5 +174,11 @@
   "loginHint": "Log in to your account",
   "errorCamera": "Cannot get a photo. Allow the camera in the phone settings.",
   "atMost": "At most {count}",
-  "details": "Details"
+  "details": "Details",
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "noteOptional": "Note (optional)",
+  "billDue": "{amount} left to pay",
+  "staysOnCredit": "{amount} stays on credit",
+  "manage": "Manage"
 }

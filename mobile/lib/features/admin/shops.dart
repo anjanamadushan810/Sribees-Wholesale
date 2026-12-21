@@ -10,15 +10,16 @@ import '../bills.dart';
 import '../login_screen.dart';
 import '../orders.dart';
 import 'payment_sheets.dart';
+import 'summary.dart';
 
-class AdminShops extends StatefulWidget {
+class AdminShops extends ConsumerStatefulWidget {
   const AdminShops({super.key});
 
   @override
-  State<AdminShops> createState() => _AdminShopsState();
+  ConsumerState<AdminShops> createState() => _AdminShopsState();
 }
 
-class _AdminShopsState extends State<AdminShops> {
+class _AdminShopsState extends ConsumerState<AdminShops> {
   String _search = '';
 
   @override
@@ -35,6 +36,8 @@ class _AdminShopsState extends State<AdminShops> {
           parse: Shop.fromJson,
           emptyText: context.text.noShops,
           emptyIcon: Icons.storefront_outlined,
+          header: _search.isEmpty ? (_, _) => const AllDebtCard() : null,
+          onRefresh: () => ref.invalidate(adminSummaryProvider),
           itemBuilder: (context, shop) => _ShopCard(shop: shop),
         ),
       ),
@@ -118,7 +121,7 @@ class ShopScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(title: Text(text.shopDetails)),
+        appBar: AppBar(titleSpacing: 4, title: Text(text.shopDetails)),
         body: Column(
           children: [
             AppTabBar(labels: [text.account, text.bills, text.orders]),
@@ -164,9 +167,10 @@ class _ShopName extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final text = context.text;
     final theme = Theme.of(context).textTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 0, 4, 10),
       child: Row(
         spacing: 12,
         children: [
@@ -181,7 +185,33 @@ class _ShopName extends StatelessWidget {
               ],
             ),
           ),
-          if (!shop.isActive) Pill(context.text.disabled),
+          if (!shop.isActive) Pill(text.disabled),
+          PopupMenuButton<Widget>(
+            tooltip: text.manage,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (screen) => context.open<void>(screen),
+            itemBuilder: (_) => [
+              for (final (icon, label, screen) in [
+                (Icons.edit_outlined, text.editShop, ShopForm(shop: shop)),
+                (
+                  Icons.lock_reset,
+                  text.resetPassword,
+                  ResetPasswordScreen(shop: shop),
+                ),
+              ])
+                PopupMenuItem(
+                  value: screen,
+                  height: 56,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Icon(icon, color: AppColors.muted),
+                      Flexible(child: Text(label, style: theme.bodyLarge)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -194,39 +224,22 @@ class _ShopInfo extends StatelessWidget {
   final Shop shop;
 
   @override
-  Widget build(BuildContext context) {
-    final text = context.text;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
+  Widget build(BuildContext context) => AppCard(
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: Wrap(
+        spacing: 18,
+        runSpacing: 6,
         children: [
-          Wrap(
-            spacing: 18,
-            runSpacing: 6,
-            children: [
-              if (shop.phone.isNotEmpty)
-                _detail(context, Icons.phone_outlined, shop.phone),
-              if (shop.address.isNotEmpty)
-                _detail(context, Icons.place_outlined, shop.address),
-              _detail(context, Icons.person_outline, shop.username),
-            ],
-          ),
-          OutlinedButton.icon(
-            onPressed: () => context.open<void>(ShopForm(shop: shop)),
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(text.editShop),
-          ),
-          OutlinedButton.icon(
-            onPressed: () =>
-                context.open<void>(ResetPasswordScreen(shop: shop)),
-            icon: const Icon(Icons.lock_reset),
-            label: Text(text.resetPassword),
-          ),
+          if (shop.phone.isNotEmpty)
+            _detail(context, Icons.phone_outlined, shop.phone),
+          if (shop.address.isNotEmpty)
+            _detail(context, Icons.place_outlined, shop.address),
+          _detail(context, Icons.person_outline, shop.username),
         ],
       ),
-    );
-  }
+    ),
+  );
 
   Widget _detail(BuildContext context, IconData icon, String value) => Row(
     mainAxisSize: MainAxisSize.min,

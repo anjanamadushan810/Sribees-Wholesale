@@ -9,20 +9,33 @@ import '../orders.dart';
 import '../settings_section.dart';
 import 'products.dart';
 import 'shops.dart';
+import 'summary.dart';
 
-class AdminHome extends StatefulWidget {
+/// How many orders wait to be delivered.
+final _pendingProvider = Provider.autoDispose<int>(
+  (ref) =>
+      ref.watch(adminSummaryProvider).value?['pending_orders'] as int? ?? 0,
+);
+
+class AdminHome extends ConsumerStatefulWidget {
   const AdminHome({super.key});
 
   @override
-  State<AdminHome> createState() => _AdminHomeState();
+  ConsumerState<AdminHome> createState() => _AdminHomeState();
 }
 
-class _AdminHomeState extends State<AdminHome> {
+class _AdminHomeState extends ConsumerState<AdminHome> {
   int _tab = 0;
 
   @override
   Widget build(BuildContext context) {
     final text = context.text;
+    final pending = ref.watch(_pendingProvider);
+    Widget withCount(IconData icon) => Badge(
+      isLabelVisible: pending > 0,
+      label: Text('$pending'),
+      child: Icon(icon),
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(switch (_tab) {
@@ -53,11 +66,14 @@ class _AdminHomeState extends State<AdminHome> {
       },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (tab) => setState(() => _tab = tab),
+        onDestinationSelected: (tab) {
+          ref.invalidate(adminSummaryProvider);
+          setState(() => _tab = tab);
+        },
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long),
+            icon: withCount(Icons.receipt_long_outlined),
+            selectedIcon: withCount(Icons.receipt_long),
             label: text.orders,
           ),
           NavigationDestination(
@@ -77,33 +93,44 @@ class _AdminHomeState extends State<AdminHome> {
   }
 }
 
-class _Orders extends StatelessWidget {
+class _Orders extends ConsumerWidget {
   const _Orders();
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Column(
-      children: [
-        AppTabBar(
-          labels: [
-            context.text.toDeliver,
-            context.text.delivered,
-            context.text.cancelled,
-          ],
-        ),
-        const Expanded(
-          child: TabBarView(
-            children: [
-              OrderList(status: 'pending', showShop: true),
-              OrderList(status: 'delivered', showShop: true),
-              OrderList(status: 'cancelled', showShop: true),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = context.text;
+    final pending = ref.watch(_pendingProvider);
+    return DefaultTabController(
+      length: 3,
+      child: Column(
+        children: [
+          AppTabBar(
+            labels: [
+              pending > 0 ? '${text.toDeliver} ($pending)' : text.toDeliver,
+              text.delivered,
+              text.cancelled,
             ],
           ),
-        ),
-      ],
-    ),
-  );
+          Expanded(
+            child: TabBarView(
+              children: [
+                for (final status in const [
+                  'pending',
+                  'delivered',
+                  'cancelled',
+                ])
+                  OrderList(
+                    status: status,
+                    showShop: true,
+                    onRefresh: () => ref.invalidate(adminSummaryProvider),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _More extends ConsumerWidget {

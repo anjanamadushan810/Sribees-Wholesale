@@ -23,7 +23,10 @@ class BillList extends StatelessWidget {
     emptyIcon: Icons.receipt_long_outlined,
     itemBuilder: (context, bill) => RecordCard(
       title: bill.isOldDebt ? context.text.oldDebt : bill.number,
-      details: [formatDate(bill.issuedAt)],
+      details: [context.when(bill.issuedAt)],
+      contents: bill.status == 'partly_paid'
+          ? context.text.billDue(formatMoney(bill.due))
+          : null,
       amount: bill.total,
       status: bill.status,
       onTap: () => context.open<void>(BillScreen(billId: bill.id)),
@@ -40,7 +43,7 @@ class BillScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.text.billTitle)),
+      appBar: AppBar(titleSpacing: 4, title: Text(context.text.billTitle)),
       body: Loaded(
         load: () async => Bill.fromJson(await api.get('/bills/$billId')),
         builder: (context, bill) => _details(context, ref, bill),

@@ -39,8 +39,13 @@ class _CartScreenState extends ConsumerState<CartScreen> {
           .read(cartProvider.notifier)
           .placeOrder(_note.text.trim());
       if (!mounted) return;
-      context.showMessage(text.orderPlaced(order.number));
+      _note.clear();
       widget.onOrdered();
+      await showDone(
+        context,
+        text.orderPlaced(order.number),
+        formatMoney(order.total),
+      );
     } on ApiException catch (error) {
       if (error.code != 'cart_problems') rethrow;
       if (mounted) context.showMessage(text.cartNeedsChanges);
@@ -100,7 +105,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                   minLines: 1,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    labelText: text.note,
+                    labelText: text.noteOptional,
+                    counterText: '',
                     prefixIcon: const Icon(Icons.edit_note),
                   ),
                 ),

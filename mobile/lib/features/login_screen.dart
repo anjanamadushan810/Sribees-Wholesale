@@ -18,6 +18,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _button = GlobalKey<ActionButtonState>();
 
   @override
   void dispose() {
@@ -65,7 +66,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         TextButton(
           onPressed: () async {
-            if (await confirm(context, context.text.demoResetConfirm)) {
+            if (await confirm(
+              context,
+              context.text.demoResetConfirm,
+              danger: true,
+            )) {
               server.reset();
             }
           },
@@ -151,8 +156,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         PasswordField(
                           controller: _password,
                           label: text.password,
+                          onDone: () => _button.currentState?.run(),
                         ),
-                        ActionButton(label: text.login, onPressed: _login),
+                        ActionButton(
+                          key: _button,
+                          label: text.login,
+                          onPressed: _login,
+                        ),
                         const LanguagePicker(),
                         if (ref.watch(demoServerProvider) case final server?)
                           _demoLogins(server),
@@ -175,11 +185,13 @@ class PasswordField extends StatefulWidget {
     required this.controller,
     required this.label,
     this.validator,
+    this.onDone,
   });
 
   final TextEditingController controller;
   final String label;
   final String? Function(String?)? validator;
+  final VoidCallback? onDone;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -194,6 +206,7 @@ class _PasswordFieldState extends State<PasswordField> {
     obscureText: _hidden,
     autocorrect: false,
     enableSuggestions: false,
+    onFieldSubmitted: (_) => widget.onDone?.call(),
     validator:
         widget.validator ??
         (value) => value!.isEmpty ? context.text.required : null,

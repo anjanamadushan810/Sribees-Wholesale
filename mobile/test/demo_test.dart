@@ -127,6 +127,7 @@ void main() {
     await tap(tester, find.text('Cart'));
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
+    await tap(tester, find.text('OK'));
     expect(find.text('To deliver'), findsNWidgets(2));
     await tap(tester, find.text('Account'));
     await tap(tester, find.byIcon(Icons.settings_outlined));

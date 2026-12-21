@@ -10,10 +10,17 @@ import 'admin/deliver_screen.dart';
 import 'bills.dart';
 
 class OrderList extends StatelessWidget {
-  const OrderList({super.key, this.status, this.shopId, this.showShop = false});
+  const OrderList({
+    super.key,
+    this.status,
+    this.shopId,
+    this.showShop = false,
+    this.onRefresh,
+  });
 
   final String? status, shopId;
   final bool showShop;
+  final VoidCallback? onRefresh;
 
   @override
   Widget build(BuildContext context) => PagedList(
@@ -22,11 +29,17 @@ class OrderList extends StatelessWidget {
     parse: Order.fromJson,
     emptyText: context.text.noOrders,
     emptyIcon: Icons.receipt_long_outlined,
+    onRefresh: onRefresh,
     itemBuilder: (context, order) => RecordCard(
       title: showShop ? order.shopName : order.number,
-      details: [if (showShop) order.number, formatDate(order.createdAt)],
+      details: [if (showShop) order.number, context.when(order.createdAt)],
+      contents: [
+        for (final item in order.items)
+          '${item.name} × ${item.delivered ?? item.ordered}',
+      ].join(', '),
       amount: order.total,
-      status: order.status,
+      // A list of one status does not repeat it on every card.
+      status: status == null ? order.status : null,
       onTap: () => context.open<void>(OrderScreen(orderId: order.id)),
     ),
   );
@@ -39,11 +52,16 @@ class RecordCard extends StatelessWidget {
     required this.title,
     required this.details,
     required this.amount,
-    required this.status,
     required this.onTap,
+    this.contents,
+    this.status,
   });
 
-  final String title, status;
+  final String title;
+
+  /// One more line: what was ordered, or what is left to pay.
+  final String? contents;
+  final String? status;
   final List<String> details;
   final int amount;
   final VoidCallback onTap;
@@ -55,7 +73,7 @@ class RecordCard extends StatelessWidget {
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
+        spacing: 8,
         children: [
           Row(
             children: [
@@ -71,16 +89,21 @@ class RecordCard extends StatelessWidget {
               const Icon(Icons.chevron_right, color: AppColors.muted),
             ],
           ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 6,
-            children: [
-              StatusLabel(status),
-              Text(formatMoney(amount), style: theme.titleLarge),
-            ],
-          ),
+          if (contents case final contents? when contents.isNotEmpty)
+            Text(contents, maxLines: 2, overflow: TextOverflow.ellipsis),
+          if (status case final status?)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                StatusLabel(status),
+                Text(formatMoney(amount), style: theme.titleLarge),
+              ],
+            )
+          else
+            FitText(formatMoney(amount), style: theme.titleLarge),
         ],
       ),
     );
@@ -205,7 +228,7 @@ class OrderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.text.orderTitle)),
+      appBar: AppBar(titleSpacing: 4, title: Text(context.text.orderTitle)),
       body: Loaded(
         load: () async => Order.fromJson(await api.get('/orders/$orderId')),
         builder: (context, order) => _details(context, ref, order),
@@ -271,7 +294,11 @@ class OrderScreen extends ConsumerWidget {
                     icon: Icons.block,
                     secondary: true,
                     onPressed: () async {
-                      if (!await confirm(context, text.cancelOrderConfirm)) {
+                      if (!await confirm(
+                        context,
+                        text.cancelOrderConfirm,
+                        danger: true,
+                      )) {
                         return;
                       }
                       await ref

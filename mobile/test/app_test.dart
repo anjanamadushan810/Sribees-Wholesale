@@ -87,6 +87,8 @@ void main() {
     await tap(tester, find.text('Cart'));
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
+    expect(find.text('Order placed: O-1001'), findsOneWidget);
+    await tap(tester, find.text('OK'));
 
     final sent = server.sent('POST /orders').single;
     expect(sent['items'], [
@@ -95,6 +97,20 @@ void main() {
     expect(find.text('O-1001'), findsOneWidget);
     await tap(tester, find.text('Cart'));
     expect(find.text('The cart is empty'), findsOneWidget);
+  });
+
+  testWidgets('the search and the note are kept between pages', (tester) async {
+    await startApp(tester, server, loggedIn: user());
+    await tester.enterText(find.byType(TextField), 'soa');
+    await settle(tester);
+    await tap(tester, find.widgetWithText(FilledButton, 'Add'));
+    await tap(tester, find.text('Cart'));
+    await tester.enterText(find.byType(TextField), 'before noon');
+    await tap(tester, find.text('Products'));
+
+    expect(find.text('soa'), findsOneWidget);
+    await tap(tester, find.text('Cart'));
+    expect(find.text('before noon'), findsOneWidget);
   });
 
   testWidgets('a retry after a lost connection sends the same order id', (
@@ -162,6 +178,8 @@ void main() {
     await tap(tester, find.text('The other 1 are still in stock'));
     await tap(tester, find.text('Part paid'));
     await tester.enterText(find.byType(TextFormField), '100');
+    await settle(tester);
+    expect(find.text('Rs. 60.00 stays on credit'), findsOneWidget);
     await tap(tester, find.widgetWithText(FilledButton, 'Mark delivered'));
     await tap(tester, find.text('Yes'));
 

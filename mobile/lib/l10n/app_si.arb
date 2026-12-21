@@ -285,5 +285,25 @@
       }
     }
   },
-  "details": "විස්තර"
+  "details": "විස්තර",
+  "today": "අද",
+  "yesterday": "ඊයේ",
+  "noteOptional": "සටහන (ඕන නම්)",
+  "billDue": "ඉතුරු {amount}",
+  "@billDue": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "staysOnCredit": "ඉතුරු {amount} ණයට",
+  "@staysOnCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "manage": "වෙනස් කරන්න"
 }

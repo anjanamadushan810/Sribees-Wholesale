@@ -162,7 +162,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           TextField(
             controller: _note,
             maxLength: 500,
-            decoration: InputDecoration(labelText: text.note),
+            decoration: InputDecoration(
+              labelText: text.noteOptional,
+              counterText: '',
+            ),
           ),
           AppCard(
             margin: EdgeInsets.zero,
@@ -244,7 +247,10 @@ class _VoidSheetState extends ConsumerState<_VoidSheet> {
             controller: _reason,
             maxLength: 200,
             validator: requiredField(context),
-            decoration: InputDecoration(labelText: text.voidReason),
+            decoration: InputDecoration(
+              labelText: text.voidReason,
+              counterText: '',
+            ),
           ),
           ActionButton(label: text.voidPayment, onPressed: _save),
         ],

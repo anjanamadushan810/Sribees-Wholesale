@@ -81,7 +81,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.text.settings)),
+    appBar: AppBar(titleSpacing: 4, title: Text(context.text.settings)),
     body: const SingleChildScrollView(
       padding: EdgeInsets.symmetric(vertical: 16),
       child: SettingsSection(),

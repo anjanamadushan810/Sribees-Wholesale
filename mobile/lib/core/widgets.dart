@@ -23,6 +23,19 @@ extension AppTextContext on BuildContext {
       ..showSnackBar(SnackBar(content: Text(message), showCloseIcon: true));
   }
 
+  /// "Today 2:06 PM" in lists. Pages of one order or bill show the full date.
+  String when(DateTime time) {
+    final now = DateTime.now();
+    final full = formatDate(time);
+    final (day, clock) = (full.substring(0, 10), full.substring(11));
+    if (formatDate(now).startsWith(day)) return '${text.today} $clock';
+    final yesterday = now.subtract(const Duration(days: 1));
+    if (formatDate(yesterday).startsWith(day)) {
+      return '${text.yesterday} $clock';
+    }
+    return full;
+  }
+
   Future<T?> open<T>(Widget screen) =>
       Navigator.of(this).push<T>(MaterialPageRoute(builder: (_) => screen));
 }
@@ -52,7 +65,12 @@ String errorText(AppText text, Object error) => switch (error) {
   _ => text.errorUnknown,
 };
 
-Future<bool> confirm(BuildContext context, String question) async {
+/// [danger] is for work that throws something away.
+Future<bool> confirm(
+  BuildContext context,
+  String question, {
+  bool danger = false,
+}) async {
   final answer = await showDialog<bool>(
     context: context,
     builder: (context) => Dialog(
@@ -62,7 +80,11 @@ Future<bool> confirm(BuildContext context, String question) async {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Icon(Icons.help_outline, size: 44, color: AppColors.brand),
+            Icon(
+              danger ? Icons.warning_amber_rounded : Icons.help_outline,
+              size: 44,
+              color: danger ? AppColors.waiting : AppColors.brand,
+            ),
             const SizedBox(height: 14),
             Text(
               question,
@@ -95,6 +117,42 @@ Future<bool> confirm(BuildContext context, String question) async {
   return answer ?? false;
 }
 
+/// Says clearly that something big has worked.
+Future<void> showDone(BuildContext context, String title, String amount) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.check_circle, size: 72, color: AppColors.good),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              FitText(
+                amount,
+                alignment: Alignment.center,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(color: AppColors.muted),
+              ),
+              const SizedBox(height: 22),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.text.ok),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
 /// A button that waits for its work, cannot be pressed twice and shows errors
 /// just above itself, where they are seen even inside a bottom sheet.
 class ActionButton extends StatefulWidget {
@@ -112,14 +170,16 @@ class ActionButton extends StatefulWidget {
   final bool secondary;
 
   @override
-  State<ActionButton> createState() => _ActionButtonState();
+  State<ActionButton> createState() => ActionButtonState();
 }
 
-class _ActionButtonState extends State<ActionButton> {
+class ActionButtonState extends State<ActionButton> {
   bool _busy = false;
   Object? _error;
 
-  Future<void> _run() async {
+  /// Also for the "done" key of the keyboard.
+  Future<void> run() async {
+    if (_busy || widget.onPressed == null) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -135,7 +195,7 @@ class _ActionButtonState extends State<ActionButton> {
 
   @override
   Widget build(BuildContext context) {
-    final onPressed = _busy || widget.onPressed == null ? null : _run;
+    final onPressed = _busy || widget.onPressed == null ? null : run;
     final content = Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -261,9 +321,7 @@ class _LoadedState<T> extends ConsumerState<Loaded<T>> {
         if (snapshot.hasError) {
           return ErrorPanel(error: snapshot.error!, onRetry: _reload);
         }
-        if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
+        if (!snapshot.hasData) return const ListSkeleton();
         final child = widget.builder(context, snapshot.data as T);
         return widget.scrolls
             ? RefreshIndicator(onRefresh: _reload, child: child)
@@ -283,6 +341,7 @@ class PagedList<T> extends ConsumerStatefulWidget {
     required this.emptyIcon,
     this.query = const {},
     this.header,
+    this.onRefresh,
   }) : super(key: ValueKey('$path $query'));
 
   final String path;
@@ -294,6 +353,9 @@ class PagedList<T> extends ConsumerStatefulWidget {
 
   /// Built from the whole answer of the first page.
   final Widget Function(BuildContext context, Json page)? header;
+
+  /// Called when the person pulls the list down.
+  final VoidCallback? onRefresh;
 
   @override
   ConsumerState<PagedList<T>> createState() => _PagedListState<T>();
@@ -357,7 +419,7 @@ class _PagedListState<T> extends ConsumerState<PagedList<T>> {
     final firstPage = _firstPage;
     if (firstPage == null) {
       return _error == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const ListSkeleton()
           : ErrorPanel(
               error: _error!,
               onRetry: () => setState(() {
@@ -367,7 +429,10 @@ class _PagedListState<T> extends ConsumerState<PagedList<T>> {
     }
     final headers = [?widget.header?.call(context, firstPage)];
     return RefreshIndicator(
-      onRefresh: () => _load(fresh: true),
+      onRefresh: () {
+        widget.onRefresh?.call();
+        return _load(fresh: true);
+      },
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(top: 12, bottom: 96),
@@ -473,23 +538,33 @@ class _SearchFieldState extends State<SearchField> {
 }
 
 class ProductPhoto extends StatelessWidget {
-  const ProductPhoto({super.key, required this.path, this.size = 72});
+  const ProductPhoto({
+    super.key,
+    required this.path,
+    this.name = '',
+    this.size = 72,
+  });
 
   final String? path;
+
+  /// Shown as a letter when there is no photo.
+  final String name;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final empty = ColoredBox(
-      color: AppColors.neutralSoft,
-      child: Center(
-        child: Icon(
-          Icons.inventory_2_outlined,
-          size: size * 0.4,
-          color: const Color(0xFFA79DA2),
-        ),
-      ),
-    );
+    final empty = name.isNotEmpty
+        ? LetterBox(name)
+        : ColoredBox(
+            color: AppColors.neutralSoft,
+            child: Center(
+              child: Icon(
+                Icons.inventory_2_outlined,
+                size: size * 0.4,
+                color: const Color(0xFFA79DA2),
+              ),
+            ),
+          );
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
       child: SizedBox.square(

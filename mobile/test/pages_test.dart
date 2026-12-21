@@ -116,6 +116,8 @@ void main() {
       await tap(tester, find.widgetWithText(FilledButton, text.placeOrder));
       await page('confirm');
       await tap(tester, find.text(text.yes));
+      await page('order-placed');
+      await tap(tester, find.text(text.ok));
       await page('orders');
       await tap(tester, find.textContaining('O-').first);
       await page('order');
@@ -168,9 +170,12 @@ void main() {
       // Back to the top of the list.
       await tester.dragFrom(const Offset(160, 300), const Offset(0, 1500));
       await settle(tester);
+      await tap(tester, find.byIcon(Icons.more_vert));
+      await page('shop-menu');
       await tap(tester, find.text(text.editShop));
       await formPage('edit-shop');
       await back();
+      await tap(tester, find.byIcon(Icons.more_vert));
       await tap(tester, find.text(text.resetPassword));
       await formPage('reset-password');
       await back();

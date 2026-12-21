@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/session.dart';
 import '../../core/widgets.dart';
 import '../account_list.dart';
 import '../bills.dart';
@@ -22,18 +24,43 @@ class ShopHome extends ConsumerStatefulWidget {
 class _ShopHomeState extends ConsumerState<ShopHome> {
   int _tab = 0;
 
+  void _open(int tab) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _tab = tab);
+  }
+
+  /// The products page carries the name of the shop.
+  Widget _shopTitle() => Row(
+    spacing: 10,
+    children: [
+      Image.asset(
+        'assets/images/logo.png',
+        width: 36,
+        height: 36,
+        excludeFromSemantics: true,
+      ),
+      Expanded(
+        child: Text(
+          ref.watch(sessionProvider).value?.shopName ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final text = context.text;
     final inCart = ref.watch(cartProvider.select((cart) => cart.lines.length));
     return Scaffold(
       appBar: AppBar(
-        title: Text(switch (_tab) {
-          0 => text.products,
-          1 => text.cart,
-          2 => text.orders,
-          _ => text.account,
-        }),
+        title: switch (_tab) {
+          0 => _shopTitle(),
+          1 => Text(text.cart),
+          2 => Text(text.orders),
+          _ => Text(text.account),
+        },
         actions: [
           if (_tab == 3)
             IconButton(
@@ -44,18 +71,23 @@ class _ShopHomeState extends ConsumerState<ShopHome> {
           const SizedBox(width: 8),
         ],
       ),
-      body: switch (_tab) {
-        0 => ShopProducts(onViewCart: () => setState(() => _tab = 1)),
-        1 => CartScreen(
-          onOrdered: () => setState(() => _tab = 2),
-          onBrowse: () => setState(() => _tab = 0),
-        ),
-        2 => const _OrdersAndBills(),
-        _ => const AccountList(path: '/me/account'),
-      },
+      // Products and the cart stay as they were left: the search, the place in
+      // the list and the note. The other pages load again every time.
+      body: IndexedStack(
+        index: _tab.clamp(0, 2),
+        children: [
+          ShopProducts(onViewCart: () => _open(1)),
+          CartScreen(onOrdered: () => _open(2), onBrowse: () => _open(0)),
+          switch (_tab) {
+            2 => const _OrdersAndBills(),
+            3 => const AccountList(path: '/me/account'),
+            _ => const SizedBox.shrink(),
+          },
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (tab) => setState(() => _tab = tab),
+        onDestinationSelected: _open,
         destinations: [
           NavigationDestination(
             icon: const Icon(Icons.storefront_outlined),
@@ -203,6 +235,7 @@ class ProductRow extends ConsumerWidget {
     final theme = Theme.of(context).textTheme;
     final soldOut = product.stock == 0;
     final inCart = lineTotal != null;
+    final faded = soldOut && !inCart ? AppColors.muted : null;
     return AppCard(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -213,10 +246,11 @@ class ProductRow extends ConsumerWidget {
             spacing: 12,
             children: [
               Opacity(
-                opacity: soldOut ? 0.5 : 1,
+                opacity: faded == null ? 1 : 0.5,
                 child: ProductPhoto(
                   path: product.photoUrl,
-                  size: inCart ? 64 : 84,
+                  name: product.name,
+                  size: 64,
                 ),
               ),
               Expanded(
@@ -225,25 +259,28 @@ class ProductRow extends ConsumerWidget {
                   children: [
                     Text(
                       product.name,
-                      style: theme.titleMedium?.copyWith(
-                        color: soldOut ? AppColors.muted : null,
-                      ),
+                      style: theme.titleMedium?.copyWith(color: faded),
                     ),
-                    Text(product.sizeText, style: theme.bodySmall),
-                    FitText(
-                      formatMoney(product.shopPrice),
-                      alignment: Alignment.centerLeft,
-                      style: inCart
-                          ? theme.bodyLarge?.copyWith(color: AppColors.muted)
-                          : theme.titleLarge?.copyWith(
-                              color: soldOut ? AppColors.muted : null,
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        Text(product.sizeText, style: theme.bodySmall),
+                        if (inCart)
+                          Text(
+                            formatMoney(product.shopPrice),
+                            style: theme.bodySmall,
+                          )
+                        else if (!soldOut)
+                          Text(
+                            text.inStock('${product.stock}'),
+                            style: theme.labelMedium?.copyWith(
+                              color: product.isLow
+                                  ? AppColors.waiting
+                                  : AppColors.good,
                             ),
+                          ),
+                      ],
                     ),
-                    if (!inCart)
-                      Text(
-                        text.sellAt(formatMoney(product.mrp)),
-                        style: theme.bodySmall,
-                      ),
                   ],
                 ),
               ),
@@ -258,26 +295,33 @@ class ProductRow extends ConsumerWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           if (problem != null) ErrorNote(problem!),
           Row(
             spacing: 10,
             children: [
               Expanded(
-                child: lineTotal != null
-                    ? FitText(
-                        formatMoney(lineTotal!),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FitText(
+                      formatMoney(lineTotal ?? product.shopPrice),
+                      alignment: Alignment.centerLeft,
+                      style: theme.titleLarge?.copyWith(color: faded),
+                    ),
+                    if (!inCart)
+                      FitText(
+                        text.sellAt(formatMoney(product.mrp)),
                         alignment: Alignment.centerLeft,
-                        style: theme.titleLarge,
-                      )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: soldOut
-                            ? Pill(text.outOfStock)
-                            : Pill.good(text.inStock('${product.stock}')),
+                        style: theme.bodySmall,
                       ),
+                  ],
+                ),
               ),
-              if (!soldOut || inCart) QuantityPicker(product: product),
+              if (soldOut && !inCart)
+                Pill(text.outOfStock)
+              else
+                QuantityPicker(product: product),
             ],
           ),
         ],
@@ -301,8 +345,18 @@ class QuantityPicker extends ConsumerWidget {
         ref.read(cartProvider.notifier).setQuantity(product, value);
 
     if (qty == 0) {
+      // Soft, because it is on every card. "View cart" is the main button.
       return FilledButton(
-        onPressed: product.stock > 0 ? () => set(1) : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.brandSoft,
+          foregroundColor: AppColors.brand,
+        ),
+        onPressed: product.stock > 0
+            ? () {
+                HapticFeedback.selectionClick();
+                set(1);
+              }
+            : null,
         child: Text(context.text.add),
       );
     }

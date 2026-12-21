@@ -59,9 +59,10 @@ class AccountList extends StatelessWidget {
         ? null
         : () => onPaymentTap!(entry);
     return AppCard(
+      padding: const EdgeInsets.all(12),
       onTap: onTap,
       child: Row(
-        spacing: 12,
+        spacing: 10,
         children: [
           if (entry.isBill)
             const IconTile(
@@ -85,7 +86,7 @@ class AccountList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: theme.titleMedium),
-                    Text(formatDate(entry.at), style: theme.bodySmall),
+                    Text(context.when(entry.at), style: theme.bodySmall),
                     if (entry.note.isNotEmpty)
                       Text(entry.note, style: theme.bodySmall),
                     if (entry.isVoided)

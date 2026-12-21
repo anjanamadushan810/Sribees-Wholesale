@@ -44,6 +44,30 @@ class SribeesWholesaleApp extends ConsumerStatefulWidget {
 
 class _SribeesWholesaleAppState extends ConsumerState<SribeesWholesaleApp> {
   final _navigator = GlobalKey<NavigatorState>();
+  late final AppLifecycleListener _lifecycle;
+  DateTime? _hiddenAt;
+
+  @override
+  void initState() {
+    super.initState();
+    // Orders and stock change on other phones while this one is in a pocket.
+    _lifecycle = AppLifecycleListener(
+      onHide: () => _hiddenAt = DateTime.now(),
+      onShow: () {
+        final hiddenAt = _hiddenAt;
+        if (hiddenAt != null &&
+            DateTime.now().difference(hiddenAt) > const Duration(minutes: 1)) {
+          ref.read(dataVersionProvider.notifier).changed();
+        }
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

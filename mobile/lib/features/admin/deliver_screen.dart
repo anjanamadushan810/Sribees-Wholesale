@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../../l10n/app_localizations.dart';
 import '../quantity_dialog.dart';
 
 /// The admin enters what was really given and the money taken.
@@ -132,6 +133,8 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
             child: TextFormField(
               controller: _amount,
+              autofocus: true,
+              onChanged: (_) => setState(() {}),
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
@@ -139,12 +142,20 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
               decoration: InputDecoration(
                 labelText: text.amount,
                 prefixText: 'Rs. ',
+                helperText: _staysOnCredit(text),
               ),
             ),
           ),
         _choice('none', Icons.schedule, text.paidNone, text.paidNoneHint),
       ],
     );
+  }
+
+  /// What the shop will still owe for this bill, while the amount is typed.
+  String? _staysOnCredit(AppText text) {
+    final taken = parseTypedMoney(_amount.text);
+    if (taken == null || taken >= _total) return null;
+    return text.staysOnCredit(formatMoney(_total - taken));
   }
 
   Widget _choice(String value, IconData icon, String title, String hint) {

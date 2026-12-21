@@ -56,6 +56,9 @@ class Product {
   final int shopPrice, mrp, stock;
   final bool isActive;
 
+  /// Nearly sold out.
+  bool get isLow => stock <= 10;
+
   Product copyWith({int? stock, String? shopPrice}) => Product.fromJson({
     ...json,
     'stock_qty': ?stock,

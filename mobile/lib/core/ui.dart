@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'theme.dart';
 
@@ -90,6 +91,48 @@ class Pill extends StatelessWidget {
   );
 }
 
+/// Quiet colours that help to tell shops, and products without a photo, apart.
+const _tints = [
+  (Color(0xFFE3EEFB), Color(0xFF23558C)),
+  (Color(0xFFE4F4EA), Color(0xFF1B6A3C)),
+  (Color(0xFFFFF0DC), Color(0xFF8A4400)),
+  (Color(0xFFEEE8FA), Color(0xFF5B3E99)),
+  (Color(0xFFDFF3F3), Color(0xFF14605F)),
+  (Color(0xFFFBE8EE), Color(0xFF96244C)),
+];
+
+/// The first letter of a name, filling whatever box it is given. The same name
+/// always gets the same colours.
+class LetterBox extends StatelessWidget {
+  const LetterBox(this.name, {super.key});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final sum = name.codeUnits.fold(0, (sum, unit) => sum + unit);
+    final (background, color) = _tints[sum % _tints.length];
+    return ExcludeSemantics(
+      child: ColoredBox(
+        color: background,
+        child: Center(
+          child: FractionallySizedBox(
+            widthFactor: 0.5,
+            heightFactor: 0.5,
+            child: FittedBox(
+              child: Text(
+                name.trim().characters.take(1).toString().toUpperCase(),
+                style: Theme.of(context).textTheme.titleLarge
+                    ?.copyWith(color: color),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// An icon, or the first letter of a name, on a soft square.
 class IconTile extends StatelessWidget {
   const IconTile(
@@ -101,8 +144,8 @@ class IconTile extends StatelessWidget {
 
   const IconTile.name(String this.name, {super.key})
     : icon = null,
-      color = AppColors.brand,
-      background = AppColors.brandSoft;
+      color = AppColors.muted,
+      background = AppColors.neutralSoft;
 
   final IconData? icon;
   final String? name;
@@ -111,22 +154,86 @@ class IconTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
-      width: 44,
-      height: 44,
-      alignment: Alignment.center,
+      width: 42,
+      height: 42,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(12),
       ),
       child: name == null
           ? Icon(icon, color: color, size: 24)
-          : FittedBox(
-              child: Text(
-                name!.trim().characters.take(1).toString().toUpperCase(),
-                style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(color: color),
+          : LetterBox(name!),
+    ),
+  );
+}
+
+/// Grey boxes where a list is about to appear.
+class ListSkeleton extends StatefulWidget {
+  const ListSkeleton({super.key});
+
+  @override
+  State<ListSkeleton> createState() => _ListSkeletonState();
+}
+
+class _ListSkeletonState extends State<ListSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+    lowerBound: 0.45,
+    value: 1,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  static Widget _box(double width, double height) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: AppColors.neutralSoft,
+      borderRadius: BorderRadius.circular(8),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    physics: const NeverScrollableScrollPhysics(),
+    padding: const EdgeInsets.only(top: 12),
+    child: FadeTransition(
+      opacity: _pulse,
+      child: Column(
+        children: [
+          for (var card = 0; card < 5; card++)
+            AppCard(
+              child: Row(
+                spacing: 12,
+                children: [
+                  _box(64, 64),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 10,
+                    children: [_box(150, 14), _box(90, 14)],
+                  ),
+                ],
               ),
             ),
+        ],
+      ),
     ),
   );
 }
@@ -222,7 +329,7 @@ class FormPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(title)),
+    appBar: AppBar(titleSpacing: 4, title: Text(title)),
     body: Form(
       key: formKey,
       child: Column(
@@ -306,7 +413,12 @@ class QuantityStepper extends StatelessWidget {
   );
 
   Widget _button(IconData icon, VoidCallback? onPressed) => IconButton(
-    onPressed: onPressed,
+    onPressed: onPressed == null
+        ? null
+        : () {
+            HapticFeedback.selectionClick();
+            onPressed();
+          },
     icon: Icon(icon),
     style: IconButton.styleFrom(
       minimumSize: const Size.square(44),

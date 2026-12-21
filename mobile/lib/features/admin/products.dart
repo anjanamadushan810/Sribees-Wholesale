@@ -55,17 +55,14 @@ class _ProductCard extends StatelessWidget {
       child: Row(
         spacing: 12,
         children: [
-          ProductPhoto(path: product.photoUrl),
+          ProductPhoto(path: product.photoUrl, name: product.name),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(product.name, style: theme.titleMedium),
                 Text(product.sizeText, style: theme.bodySmall),
-                Text(
-                  formatMoney(product.shopPrice),
-                  style: theme.titleMedium?.copyWith(color: AppColors.brand),
-                ),
+                Text(formatMoney(product.shopPrice), style: theme.titleMedium),
                 Text(
                   text.sellAt(formatMoney(product.mrp)),
                   style: theme.bodySmall,
@@ -76,7 +73,13 @@ class _ProductCard extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     if (product.stock == 0)
-                      Pill.waiting(text.outOfStock)
+                      Pill(
+                        text.outOfStock,
+                        color: AppColors.error,
+                        background: AppColors.errorSoft,
+                      )
+                    else if (product.isLow)
+                      Pill.waiting(text.inStock('${product.stock}'))
                     else
                       Pill.good(text.inStock('${product.stock}')),
                     if (!product.isActive) Pill(text.hidden),
@@ -191,7 +194,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   Future<void> _changeStock() async {
     final change = await showDialog<int>(
       context: context,
-      builder: (_) => const _StockDialog(),
+      builder: (_) => _StockDialog(stock: _product!.stock),
     );
     if (change == null) return;
     final json = await ref.read(apiProvider).post(
@@ -236,35 +239,38 @@ class _ProductFormState extends ConsumerState<ProductForm> {
         FormSection(
           title: text.photo,
           children: [
-            Center(
-              child: _photo == null
-                  ? ProductPhoto(path: product?.photoUrl, size: 140)
-                  : ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.memory(
-                        _photo!,
-                        width: 140,
-                        height: 140,
-                        fit: BoxFit.cover,
-                        cacheWidth: 500,
-                      ),
-                    ),
-            ),
             Row(
-              spacing: 12,
+              spacing: 14,
               children: [
-                Expanded(
-                  child: _photoButton(
-                    Icons.photo_camera_outlined,
-                    text.camera,
-                    ImageSource.camera,
+                if (_photo == null)
+                  ProductPhoto(path: product?.photoUrl, size: 108)
+                else
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.memory(
+                      _photo!,
+                      width: 108,
+                      height: 108,
+                      fit: BoxFit.cover,
+                      cacheWidth: 400,
+                    ),
                   ),
-                ),
                 Expanded(
-                  child: _photoButton(
-                    Icons.photo_library_outlined,
-                    text.gallery,
-                    ImageSource.gallery,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      _photoButton(
+                        Icons.photo_camera_outlined,
+                        text.camera,
+                        ImageSource.camera,
+                      ),
+                      _photoButton(
+                        Icons.photo_library_outlined,
+                        text.gallery,
+                        ImageSource.gallery,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -353,11 +359,11 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   Widget _photoButton(IconData icon, String label, ImageSource source) =>
       OutlinedButton(
         onPressed: () => _pick(source),
-        child: Column(
-          spacing: 4,
+        child: Row(
+          spacing: 10,
           children: [
-            Icon(icon),
-            FitText(label, alignment: Alignment.center),
+            Icon(icon, size: 22),
+            Flexible(child: FitText(label, alignment: Alignment.centerLeft)),
           ],
         ),
       );
@@ -365,7 +371,9 @@ class _ProductFormState extends ConsumerState<ProductForm> {
 
 /// Returns a positive number for new goods and a negative one for lost goods.
 class _StockDialog extends StatefulWidget {
-  const _StockDialog();
+  const _StockDialog({required this.stock});
+
+  final int stock;
 
   @override
   State<_StockDialog> createState() => _StockDialogState();
@@ -403,6 +411,7 @@ class _StockDialogState extends State<_StockDialog> {
             context.text.changeStock,
             style: Theme.of(context).textTheme.titleLarge,
           ),
+          Text(context.text.inStock('${widget.stock}')),
           TextField(
             controller: _input,
             autofocus: true,
