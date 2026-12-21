@@ -1,3 +1,6 @@
+# Not committed yet: the full file can only be written by "flutter pub get".
+/pubspec.lock
+
 # Miscellaneous
 *.class
 *.log

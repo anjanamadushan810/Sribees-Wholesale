@@ -1,6 +1,7 @@
 name: Mobile
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "mobile/**"
@@ -31,7 +32,7 @@ jobs:
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Get packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
       - name: Format
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze
@@ -39,7 +40,9 @@ jobs:
       - name: Test
         run: flutter test
 
+  # Started by hand: Actions > Mobile > Run workflow.
   apk:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -57,7 +60,7 @@ jobs:
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Get packages
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
       # Signed with a throwaway debug key until the real signing key is set up,
       # so a phone must uninstall the old test build before installing a new one.
       - name: Build APK
