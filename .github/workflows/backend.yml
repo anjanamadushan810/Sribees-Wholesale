@@ -54,7 +54,11 @@ jobs:
           alembic downgrade base
           alembic upgrade head
       - name: Test
-        run: pytest
+        shell: bash # with pipefail
+        run: |
+          pytest -rx --durations=5 --cov=app --cov-branch | tee result.txt
+          # Annotations can be read without logging in.
+          echo "::notice::$(tail -1 result.txt) | coverage $(grep "^TOTAL" result.txt | tr -s " ")"
       - name: Start the server and call /health
         env:
           ADMIN_USERNAME: ci-admin

@@ -1,0 +1,91 @@
+name: System
+
+# The real app on an Android emulator, with the real server and PostgreSQL.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "backend/**"
+      - "mobile/**"
+      - ".github/workflows/system.yml"
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.47.6"
+
+jobs:
+  system:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: wholesale
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@localhost:5432/wholesale
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: system-test-1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Start the server
+        working-directory: backend
+        run: |
+          pip install --quiet .
+          alembic upgrade head
+          nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 > server.log 2>&1 &
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused \
+            http://127.0.0.1:8000/health
+      - name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Build the app
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build apk --debug --flavor original
+      - name: Allow the emulator to use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # 10.0.2.2 is this computer, seen from the emulator.
+      - name: Use the app like the admin and a shop
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          working-directory: mobile
+          script: flutter test integration_test/system_test.dart --flavor original --dart-define=API_BASE_URL=http://10.0.2.2:8000 --reporter json > output.txt
+      - name: Result
+        run: |
+          grep -c '"result":"success","skipped":false,"hidden":false' mobile/output.txt
+          errors=$(grep -c " 500 " backend/server.log || true)
+          echo "::notice::System test passed | $(grep -c '"[A-Z]* /api' backend/server.log) requests to the server | $errors server errors"
+          test "$errors" = 0
+      - name: Show the problems
+        if: failure()
+        run: |
+          python3 .github/annotate_flutter.py test mobile/output.txt || true
+          echo "::error::Server: $(tail -12 backend/server.log | tr '\n' '~' | sed 's/~/%0A/g')"
+          echo "::error::Output: $(tail -c 1500 mobile/output.txt | tr '\n' '~' | sed 's/~/%0A/g')"

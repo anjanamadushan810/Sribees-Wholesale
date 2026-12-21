@@ -50,7 +50,7 @@ jobs:
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
       - name: Format
         if: matrix.what == 'analyze'
-        run: dart format --output=none --set-exit-if-changed lib test
+        run: dart format --output=none --set-exit-if-changed lib test integration_test
       - name: Get packages
         run: flutter pub get
       - name: Analyze
@@ -58,7 +58,12 @@ jobs:
         run: flutter analyze | tee output.txt
       - name: Test
         if: matrix.what == 'test'
-        run: flutter test --reporter json > output.txt
+        run: |
+          flutter test --coverage --reporter json > output.txt
+          # Annotations can be read without logging in.
+          passed=$(grep -c '"result":"success","skipped":false,"hidden":false' output.txt)
+          lines=$(awk -F: '/^LF/{f+=$2} /^LH/{h+=$2} END{printf "%d of %d lines, %.0f%%", h, f, 100*h/f}' coverage/lcov.info)
+          echo "::notice::$passed tests passed | coverage $lines"
       - name: Show the problems
         if: failure()
         run: python3 ../.github/annotate_flutter.py ${{ matrix.what }} output.txt
