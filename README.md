@@ -15,8 +15,23 @@ The app talks only to the API, never directly to the database.
 
 ## Status
 
-In development. Neither folder exists yet; setup instructions will be added
-with each part.
+In development. `backend/` has only a health check so far, and `mobile/` does
+not exist yet.
+
+GitHub Actions lints and tests the backend on every push that changes it.
+
+## Run the backend
+
+Needs Python 3.12.
+
+```
+cd backend
+pip install -e ".[dev]"
+uvicorn app.main:app --reload
+```
+
+`http://127.0.0.1:8000/health` should answer `{"status":"ok"}`. Run the tests
+with `pytest`.
 
 ## Secrets
 
