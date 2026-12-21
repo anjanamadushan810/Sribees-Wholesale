@@ -143,5 +143,8 @@
   "pendingOrders": "Orders to deliver",
   "allDebt": "Debt of all shops",
   "shopsOwing": "Shops that owe",
-  "summary": "Summary"
+  "summary": "Summary",
+  "demoTitle": "Demo. No server: the data stays on this phone.",
+  "demoReset": "Reset demo data",
+  "demoResetConfirm": "Delete everything you entered and go back to the first demo data?"
 }

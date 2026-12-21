@@ -233,5 +233,8 @@
   "pendingOrders": "දෙන්න තියෙන ඕඩර්",
   "allDebt": "මුදලාලිලාගේ මුළු ණය",
   "shopsOwing": "ණය තියෙන මුදලාලිලා",
-  "summary": "සාරාංශය"
+  "summary": "සාරාංශය",
+  "demoTitle": "Demo එකක්. Server එකක් නෑ, දත්ත මේ ෆෝන් එකේ විතරයි.",
+  "demoReset": "Demo දත්ත මුල් විදිහට",
+  "demoResetConfirm": "ඔයා දාපු ඔක්කොම මකලා මුල් demo දත්ත දාන්නද?"
 }

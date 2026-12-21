@@ -1,8 +1,12 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/api.dart';
 import 'core/session.dart';
+import 'demo/demo_server.dart';
 import 'features/admin/admin_home.dart';
 import 'features/login_screen.dart';
 import 'features/shop/shop_home.dart';
@@ -13,11 +17,20 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(
-      overrides: [preferencesProvider.overrideWithValue(preferences)],
+      overrides: [
+        preferencesProvider.overrideWithValue(preferences),
+        if (isDemoBuild) ...demoOverrides(DemoServer(preferences)),
+      ],
       child: const SribeesWholesaleApp(),
     ),
   );
 }
+
+/// Answers every request inside the phone.
+List<Override> demoOverrides(DemoServer server) => [
+  demoServerProvider.overrideWithValue(server),
+  apiProvider.overrideWithValue(Api(Dio()..httpClientAdapter = server)),
+];
 
 class SribeesWholesaleApp extends ConsumerStatefulWidget {
   const SribeesWholesaleApp({super.key});
@@ -58,6 +71,13 @@ class _SribeesWholesaleAppState extends ConsumerState<SribeesWholesaleApp> {
           style: OutlinedButton.styleFrom(minimumSize: const Size(64, 48)),
         ),
       ),
+      builder: (context, child) => ref.watch(demoServerProvider) == null
+          ? child!
+          : Banner(
+              message: 'DEMO',
+              location: BannerLocation.topEnd,
+              child: child,
+            ),
       home: session.isLoading && user == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : user == null

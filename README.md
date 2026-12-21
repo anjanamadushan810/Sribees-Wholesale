@@ -19,7 +19,9 @@ In development. `mobile/` has every screen except order notifications.
 
 GitHub Actions checks each part on every push that changes it. To build a test
 APK, start the Mobile workflow by hand (Actions > Mobile > Run workflow) and
-download `sribees-wholesale-apk` from the finished run.
+download `sribees-wholesale-apk` from the finished run. Without a server address
+it builds a demo: example data and logins live inside the phone, and nothing is
+sent anywhere. Never give a demo build to a real shop.
 
 ## Run the backend
 
@@ -51,6 +53,7 @@ Needs Flutter 3.47.6 and an Android phone or emulator.
 ```
 cd mobile
 flutter run --dart-define=API_BASE_URL=http://<this computer>:8000
+flutter run --dart-define=DEMO=true   # without a server
 ```
 
 ## Secrets

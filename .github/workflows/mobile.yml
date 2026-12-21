@@ -2,6 +2,10 @@ name: Mobile
 
 on:
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Server address (https://...). Empty: a demo without a server."
+        default: ""
   push:
     paths:
       - "mobile/**"
@@ -54,9 +58,12 @@ jobs:
         if: failure()
         run: python3 ../.github/annotate_flutter.py ${{ matrix.what }} output.txt
 
-  # Started by hand: Actions > Mobile > Run workflow.
+  # Started by hand (Actions > Mobile > Run workflow), or by a push whose last
+  # commit message contains [apk], which builds the demo.
   apk:
-    if: github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, '[apk]'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -78,7 +85,14 @@ jobs:
       # Signed with a throwaway debug key until the real signing key is set up,
       # so a phone must uninstall the old test build before installing a new one.
       - name: Build APK
-        run: flutter build apk --release
+        env:
+          API_BASE_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$API_BASE_URL" ]; then
+            flutter build apk --release --dart-define=API_BASE_URL="$API_BASE_URL"
+          else
+            flutter build apk --release --dart-define=DEMO=true
+          fi
       - name: Check the app id and name in the APK
         run: |
           aapt=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -1)

@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/session.dart';
 import '../core/widgets.dart';
+import '../demo/demo_data.dart';
+import '../demo/demo_server.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -29,6 +31,36 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .read(sessionProvider.notifier)
         .login(_username.text, _password.text);
   }
+
+  /// The example logins; tapping one fills in the form.
+  Widget _demoLogins(DemoServer server) => Card(
+    child: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text(context.text.demoTitle, textAlign: TextAlign.center),
+        ),
+        for (final login in demoLogins)
+          ListTile(
+            title: Text('${login.role}: ${login.username}'),
+            subtitle: Text(login.password),
+            trailing: const Icon(Icons.touch_app_outlined),
+            onTap: () {
+              _username.text = login.username;
+              _password.text = login.password;
+            },
+          ),
+        TextButton(
+          onPressed: () async {
+            if (await confirm(context, context.text.demoResetConfirm)) {
+              server.reset();
+            }
+          },
+          child: Text(context.text.demoReset),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +92,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   PasswordField(controller: _password, label: text.password),
                   ActionButton(label: text.login, onPressed: _login),
                   const Center(child: LanguagePicker()),
+                  if (ref.watch(demoServerProvider) case final server?)
+                    _demoLogins(server),
                 ],
               ),
             ),

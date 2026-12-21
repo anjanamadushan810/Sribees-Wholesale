@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sribees_wholesale/core/api.dart';
 import 'package:sribees_wholesale/core/models.dart';
 import 'package:sribees_wholesale/core/session.dart';
+import 'package:sribees_wholesale/demo/demo_server.dart';
 import 'package:sribees_wholesale/main.dart';
 
 typedef Answer = (int status, Object body);
@@ -127,6 +128,7 @@ Future<MemorySessionStore> startApp(
   FakeServer server, {
   Json? loggedIn,
   String? language = 'en',
+  bool demo = false,
 }) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
@@ -144,7 +146,10 @@ Future<MemorySessionStore> startApp(
       overrides: [
         preferencesProvider.overrideWithValue(preferences),
         sessionStoreProvider.overrideWithValue(store),
-        apiProvider.overrideWithValue(Api(dio)),
+        if (demo)
+          ...demoOverrides(DemoServer(preferences))
+        else
+          apiProvider.overrideWithValue(Api(dio)),
       ],
       child: const SribeesWholesaleApp(),
     ),
