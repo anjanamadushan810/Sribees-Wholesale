@@ -52,8 +52,8 @@ Needs Flutter 3.47.6 and an Android phone or emulator.
 
 ```
 cd mobile
-flutter run --dart-define=API_BASE_URL=http://<this computer>:8000
-flutter run --dart-define=DEMO=true   # without a server
+flutter run --flavor original --dart-define=API_BASE_URL=http://<this computer>:8000
+flutter run --flavor demo --dart-define=DEMO=true   # without a server
 ```
 
 ## Secrets
