@@ -107,6 +107,8 @@ void main() {
     for (var attempt = 0; attempt < 2; attempt++) {
       await tap(tester, find.text('Place order'));
       await tap(tester, find.text('Yes'));
+      expect(find.textContaining('Cannot connect'), findsOneWidget);
+      await tap(tester, find.byIcon(Icons.close));
     }
 
     final ids = {

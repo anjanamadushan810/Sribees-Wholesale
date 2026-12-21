@@ -13,7 +13,7 @@ extension AppTextContext on BuildContext {
   void showMessage(String message) {
     ScaffoldMessenger.of(this)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(message), showCloseIcon: true));
   }
 
   Future<T?> open<T>(Widget screen) =>
@@ -161,7 +161,9 @@ class _LoadedState<T> extends ConsumerState<Loaded<T>> {
   late Future<T> _future = widget.load();
 
   Future<void> _reload() async {
-    setState(() => _future = widget.load());
+    setState(() {
+      _future = widget.load();
+    });
     try {
       await _future;
     } on ApiException {
