@@ -167,6 +167,51 @@ void main() {
     );
   });
 
+  testWidgets('a retried stock change counts once, the next one counts again', (
+    tester,
+  ) async {
+    await startApp(tester, server, loggedIn: user(admin: true));
+    await tap(tester, find.text('Products'));
+    await tap(tester, find.text('Soap'));
+    for (var attempt = 0; attempt < 4; attempt++) {
+      // The signal comes back for the third attempt.
+      if (attempt == 2) {
+        server.on('POST /products/soap/stock', product(stock: 15));
+      }
+      await tap(tester, find.text('Change stock'));
+      await tester.enterText(find.byType(TextField).last, '5');
+      await tap(tester, find.text('Add'));
+      expect(
+        find.textContaining('Cannot connect'),
+        attempt < 2 ? findsOneWidget : findsNothing,
+      );
+    }
+
+    final ids = [
+      for (final body in server.sent('POST /products/soap/stock'))
+        body['client_request_id'],
+    ];
+    expect(ids, [ids[0], ids[0], ids[0], isNot(ids[0])]);
+  });
+
+  testWidgets('a retried new product is the same product', (tester) async {
+    await startApp(tester, server, loggedIn: user(admin: true));
+    await tap(tester, find.text('Products'));
+    await tap(tester, find.byType(FloatingActionButton));
+    for (final (index, value) in ['Tea', '200', '10', '80', '100'].indexed) {
+      await tester.enterText(find.byType(TextFormField).at(index), value);
+    }
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await tap(tester, find.widgetWithText(FilledButton, 'Save'));
+      expect(find.textContaining('Cannot connect'), findsOneWidget);
+    }
+
+    final [first, second] = server.sent('POST /products');
+    expect(first['stock_qty'], 10);
+    expect(first['client_request_id'], isNotEmpty);
+    expect(second, first);
+  });
+
   testWidgets('a changed price is shown before the order is sent again', (
     tester,
   ) async {
@@ -188,9 +233,9 @@ void main() {
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
     expect(find.textContaining('Rs. 95.00'), findsWidgets);
-    // Known problem: the message covers the button until it goes away.
-    await tester.pump(const Duration(seconds: 5));
-    await settle(tester);
+    // The message must not cover the button.
+    expect(find.textContaining('Some items have changed'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
     server.on('POST /orders', order(), status: 201);
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
@@ -214,9 +259,36 @@ void main() {
 
     await tap(tester, find.text('All paid'));
     await tap(tester, button);
+    expect(find.text('Money taken'), findsOneWidget);
     await tap(tester, find.text('Yes'));
 
     final sent = server.sent('POST /orders/order-1/deliver').single;
     expect((sent['payment'], sent.containsKey('amount')), ('full', false));
+  });
+
+  testWidgets('warns when more money is typed than the bill', (tester) async {
+    server.on('POST /orders/order-1/deliver', order(status: 'delivered'));
+    await startApp(tester, server, loggedIn: user(admin: true));
+    await tap(tester, find.text('Nimal Stores'));
+    await tap(tester, find.text('Mark delivered'));
+    await tap(tester, find.text('Part paid'));
+    await tester.enterText(find.byType(TextFormField), '2400');
+    await settle(tester);
+    final warning = find.textContaining('Rs. 2,160.00 more than the bill');
+    expect(warning, findsOneWidget);
+
+    final button = find.widgetWithText(FilledButton, 'Mark delivered');
+    await tap(tester, button);
+    expect(warning, findsNWidgets(2));
+    expect(find.text('Rs. 2,400.00'), findsOneWidget);
+    expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+    await tap(tester, find.text('Cancel'));
+    expect(server.sent('POST /orders/order-1/deliver'), isEmpty);
+
+    // It can also be right: the rest pays an old debt.
+    await tap(tester, button);
+    await tap(tester, find.text('Yes'));
+    final sent = server.sent('POST /orders/order-1/deliver').single;
+    expect(sent['amount'], '2400.00');
   });
 }

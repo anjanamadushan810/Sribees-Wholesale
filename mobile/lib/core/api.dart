@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 
 import 'models.dart';
 
@@ -82,6 +85,25 @@ class Api {
   }
 }
 
+/// Names a change. Sending the same thing again keeps the name, so that a retry
+/// after a lost signal counts once.
+class RequestId {
+  String? _sent;
+  String _id = '';
+
+  Json addTo(Json body) {
+    final content = jsonEncode(body);
+    if (_sent != content) {
+      _sent = content;
+      _id = const Uuid().v4();
+    }
+    return {...body, 'client_request_id': _id};
+  }
+
+  /// It worked. The same thing again is a new change now.
+  void done() => _sent = null;
+}
+
 final apiProvider = Provider<Api>(
   (ref) => Api(
     Dio(
@@ -101,6 +123,16 @@ class DataVersion extends Notifier<int> {
   int build() => 0;
 
   void changed() => state++;
+
+  /// Waits for a change and loads the lists again. Also after an error: the
+  /// server may have done the work although its answer was lost on the way.
+  Future<Json> afterwards(Future<Json> change) async {
+    try {
+      return await change;
+    } finally {
+      changed();
+    }
+  }
 }
 
 final dataVersionProvider = NotifierProvider<DataVersion, int>(DataVersion.new);

@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAdmin, CurrentUser, Db, Limit, Offset
 from app.api.errors import api_error, not_found
-from app.api.schemas import Money, Page, ProductOut, RequiredText
-from app.models import Product
+from app.api.schemas import Money, Page, ProductOut, RequiredText, Text
+from app.models import Product, StockMovement
 from app.services.photos import MAX_BYTES, delete_photo, save_photo
 from app.services.stock import change_stock
 
@@ -20,6 +20,7 @@ SizeUnit = Literal["g", "kg", "ml", "l"]
 
 
 class ProductIn(BaseModel):
+    client_request_id: uuid.UUID
     name: RequiredText
     size_value: Money
     size_unit: SizeUnit
@@ -38,6 +39,7 @@ class ProductPatch(BaseModel):
 
 
 class StockIn(BaseModel):
+    client_request_id: uuid.UUID
     change: Annotated[int, Field(ge=-MAX_QUANTITY, le=MAX_QUANTITY)]
 
 
@@ -52,7 +54,7 @@ def lock_product(db: Session, product_id: uuid.UUID) -> Product:
 def list_products(
     user: CurrentUser,
     db: Db,
-    search: str = "",
+    search: Text = "",
     include_inactive: bool = False,
     limit: Limit = 50,
     offset: Offset = 0,
@@ -69,6 +71,11 @@ def list_products(
 
 @router.post("", status_code=201)
 def create_product(body: ProductIn, admin: CurrentAdmin, db: Db) -> ProductOut:
+    # One new product at a time for each admin, so a repeated request finds the first one.
+    db.refresh(admin, with_for_update=True)
+    existing = db.scalar(select(Product).where(Product.client_request_id == body.client_request_id))
+    if existing:
+        return ProductOut.model_validate(existing)
     product = Product(**body.model_dump(exclude={"stock_qty"}), stock_qty=0)
     db.add(product)
     db.flush()
@@ -108,10 +115,25 @@ def set_photo(product_id: uuid.UUID, file: UploadFile, _: CurrentAdmin, db: Db) 
 def adjust_stock(product_id: uuid.UUID, body: StockIn, admin: CurrentAdmin, db: Db) -> ProductOut:
     """Add new goods (positive) or take away lost or damaged ones (negative)."""
     product = lock_product(db, product_id)
+    already_done = db.scalar(
+        select(StockMovement.id).where(
+            StockMovement.product_id == product_id,
+            StockMovement.client_request_id == body.client_request_id,
+        )
+    )
+    if already_done:
+        return ProductOut.model_validate(product)
     if product.stock_qty + body.change > MAX_QUANTITY:
         raise api_error(422, "too_much_stock")
     try:
-        change_stock(db, product, body.change, "adjust", admin.id)
+        change_stock(
+            db,
+            product,
+            body.change,
+            "adjust",
+            admin.id,
+            client_request_id=body.client_request_id,
+        )
     except ValueError as error:
         raise api_error(409, "not_enough_stock", stock_qty=product.stock_qty) from error
     db.commit()

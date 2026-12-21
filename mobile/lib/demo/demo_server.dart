@@ -160,12 +160,13 @@ class DemoServer implements HttpClientAdapter {
         return _page(_sorted(rows, 'name'), query);
       case ('POST', ['products']):
         needAdmin();
-        return _add('products', {
-          ...body,
-          'size_text': _sizeText(body),
-          'photo_url': null,
-          'is_active': true,
-        });
+        return _repeated('products', body) ??
+            _add('products', {
+              ...body,
+              'size_text': _sizeText(body),
+              'photo_url': null,
+              'is_active': true,
+            });
       case ('PATCH', ['products', final id]) ||
           ('PUT', ['products', final id, 'photo']):
         needAdmin();
@@ -174,9 +175,15 @@ class DemoServer implements HttpClientAdapter {
       case ('POST', ['products', final id, 'stock']):
         needAdmin();
         final product = _get('products', id);
+        final requestId = body['client_request_id'];
+        if (requestId != null && product['last_stock_change'] == requestId) {
+          return product;
+        }
         final stock = (product['stock_qty'] as int) + (body['change'] as int);
         if (stock < 0) throw const _Refused(409, 'not_enough_stock');
-        return product..['stock_qty'] = stock;
+        return product
+          ..['stock_qty'] = stock
+          ..['last_stock_change'] = requestId;
 
       case ('GET', ['shops']):
         needAdmin();
@@ -256,6 +263,15 @@ class DemoServer implements HttpClientAdapter {
 
   Json _get(String table, String id) =>
       _find(table, id) ?? (throw const _Refused(404, 'not_found'));
+
+  /// What an earlier copy of this request made.
+  Json? _repeated(String table, Json body) {
+    final requestId = body['client_request_id'];
+    if (requestId == null) return null;
+    return _rows(table)
+        .where((row) => row['client_request_id'] == requestId)
+        .firstOrNull;
+  }
 
   Json _add(String table, Json values) {
     final row = <String, dynamic>{
@@ -409,10 +425,7 @@ class DemoServer implements HttpClientAdapter {
   }
 
   Json _placeOrder(Json shop, Json body) {
-    final requestId = body['client_request_id'];
-    final existing = _rows('orders')
-        .where((o) => o['client_request_id'] == requestId)
-        .firstOrNull;
+    final existing = _repeated('orders', body);
     if (existing != null) return existing;
 
     final lines = (body['items'] as List).cast<Json>();
@@ -446,7 +459,7 @@ class DemoServer implements HttpClientAdapter {
       'shop_id': shop['id'],
       'status': 'pending',
       'note': body['note'] ?? '',
-      'client_request_id': requestId,
+      'client_request_id': body['client_request_id'],
       'delivered_at': null,
       'cancelled_at': null,
       'items': items,
@@ -583,13 +596,14 @@ class DemoServer implements HttpClientAdapter {
   }
 
   /// Repeating a request does not count the money twice.
-  Json _payOnce(String shopId, Json body, int Function() amount, {Json? bill}) {
-    final requestId = body['client_request_id'];
-    final existing = _rows('payments')
-        .where((p) => p['client_request_id'] == requestId)
-        .firstOrNull;
-    return existing ?? _addPayment(shopId, amount(), bill: bill, body: body);
-  }
+  Json _payOnce(
+    String shopId,
+    Json body,
+    int Function() amount, {
+    Json? bill,
+  }) =>
+      _repeated('payments', body) ??
+      _addPayment(shopId, amount(), bill: bill, body: body);
 
   Json _settle(Json bill, Json body) {
     _payOnce(bill['shop_id'] as String, body, () {

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../../core/api.dart';
 import '../../core/format.dart';
@@ -51,9 +50,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   final _note = TextEditingController();
   DateTime? _paidAt;
 
-  /// What was sent last, and its id: a retry of the same payment counts once.
-  Json? _sent;
-  String _requestId = '';
+  final _requestId = RequestId();
 
   @override
   void dispose() {
@@ -98,22 +95,17 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         : text.settleConfirm(amount);
     if (!await confirm(context, question)) return;
 
-    final payment = {
+    final payment = _requestId.addTo({
       'amount': moneyForApi(cents),
       'note': _note.text.trim(),
       'paid_at': ?_paidAt?.toUtc().toIso8601String(),
-    };
-    if (_sent.toString() != payment.toString()) {
-      _sent = payment;
-      _requestId = const Uuid().v4();
-    }
-    await ref.read(apiProvider).post(
-      bill == null
-          ? '/shops/${widget.shop!.id}/payments'
-          : '/bills/${bill.id}/settle',
-      {...payment, 'client_request_id': _requestId},
-    );
-    ref.read(dataVersionProvider.notifier).changed();
+    });
+    final path = bill == null
+        ? '/shops/${widget.shop!.id}/payments'
+        : '/bills/${bill.id}/settle';
+    await ref
+        .read(dataVersionProvider.notifier)
+        .afterwards(ref.read(apiProvider).post(path, payment));
     if (!mounted) return;
     context.showMessage(text.paymentSaved);
     Navigator.pop(context);

@@ -42,9 +42,23 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
     if (!_form.currentState!.validate()) return;
     final text = context.text;
     if (_total == 0) throw const ApiException('nothing_delivered');
-    if (!await confirm(context, text.deliverConfirm(formatMoney(_total)))) {
-      return;
-    }
+    final partial = _payment == 'partial';
+    final hint = partial ? _compareWithBill(text) : null;
+    final sure = await confirm(
+      context,
+      text.deliverConfirm(formatMoney(_total)),
+      danger: _tooMuch,
+      details: [
+        ValueRow(text.moneyTaken, switch (_payment) {
+          'full' => text.paidFull,
+          'none' => text.paidNone,
+          _ => formatMoney(parseTypedMoney(_amount.text)!),
+        }, strong: true),
+        if (hint != null)
+          Text(hint, textAlign: TextAlign.center, style: _hintStyle),
+      ],
+    );
+    if (!sure) return;
     await ref.read(apiProvider).post('/orders/${widget.order.id}/deliver', {
       'items': [
         for (final item in widget.order.items)
@@ -57,8 +71,7 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
           },
       ],
       'payment': _payment,
-      if (_payment == 'partial')
-        'amount': moneyForApi(parseTypedMoney(_amount.text)!),
+      if (partial) 'amount': moneyForApi(parseTypedMoney(_amount.text)!),
     });
     ref.read(dataVersionProvider.notifier).changed();
     if (!mounted) return;
@@ -142,7 +155,9 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
               decoration: InputDecoration(
                 labelText: text.amount,
                 prefixText: 'Rs. ',
-                helperText: _staysOnCredit(text),
+                helperText: _compareWithBill(text),
+                helperMaxLines: 3,
+                helperStyle: _hintStyle,
               ),
             ),
           ),
@@ -151,12 +166,21 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
     );
   }
 
-  /// What the shop will still owe for this bill, while the amount is typed.
-  String? _staysOnCredit(AppText text) {
+  /// How the typed amount differs from the bill: 1,000 can become 10,000.
+  String? _compareWithBill(AppText text) {
     final taken = parseTypedMoney(_amount.text);
-    if (taken == null || taken >= _total) return null;
-    return text.staysOnCredit(formatMoney(_total - taken));
+    if (taken == null || taken == _total) return null;
+    return taken > _total
+        ? text.moreThanBill(formatMoney(taken - _total))
+        : text.staysOnCredit(formatMoney(_total - taken));
   }
+
+  bool get _tooMuch =>
+      _payment == 'partial' && (parseTypedMoney(_amount.text) ?? 0) > _total;
+
+  TextStyle? get _hintStyle => _tooMuch
+      ? Theme.of(context).textTheme.titleSmall?.copyWith(color: AppColors.error)
+      : null;
 
   Widget _choice(String value, IconData icon, String title, String hint) {
     final theme = Theme.of(context).textTheme;

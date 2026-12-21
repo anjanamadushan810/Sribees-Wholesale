@@ -97,7 +97,12 @@ void main() {
     test('keeps changes and photos after a restart', () async {
       final product = await first(admin, '/products');
       final path = '/products/${product['id']}';
-      await admin.post('$path/stock', {'change': 7});
+      for (var time = 0; time < 2; time++) {
+        await admin.post('$path/stock', {
+          'change': 7,
+          'client_request_id': 'd',
+        });
+      }
       await admin.put(
         '$path/photo',
         FormData.fromMap({

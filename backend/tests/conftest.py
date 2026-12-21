@@ -75,6 +75,7 @@ SHOP_PASSWORD = "shop-pass"
 
 def add_product(admin: Api, name: str = "Soap", stock: int = 10, price: str = "80.00") -> dict:
     body = {
+        "client_request_id": str(uuid.uuid4()),
         "name": name,
         "size_value": "100",
         "size_unit": "g",
@@ -121,6 +122,11 @@ def deliver(
     items = [{"item_id": item["id"], "qty": item["qty_ordered"]} for item in order["items"]]
     body = {"items": items, "payment": payment} | extra
     return admin("POST", f"/orders/{order['id']}/deliver", status, json=body)
+
+
+def change_stock(admin: Api, product: dict, change: int, status: int = 200) -> dict:
+    body = {"client_request_id": str(uuid.uuid4()), "change": change}
+    return admin("POST", f"/products/{product['id']}/stock", status, json=body)
 
 
 def stock(admin: Api, product: dict) -> int:

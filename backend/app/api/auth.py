@@ -4,7 +4,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentSession, CurrentUser, Db
 from app.api.errors import api_error
-from app.api.schemas import Password, UserOut
+from app.api.schemas import Password, Text, UserOut
 from app.core.security import verify_password
 from app.models import User
 from app.services.accounts import set_password
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 class LoginIn(BaseModel):
-    username: str
+    username: Text
     password: Password
 
 

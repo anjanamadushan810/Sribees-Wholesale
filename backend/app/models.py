@@ -83,6 +83,7 @@ class Product(Base):
     mrp: Mapped[Decimal]
     stock_qty: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    client_request_id: Mapped[uuid.UUID | None] = mapped_column(unique=True)
 
     @property
     def size_text(self) -> str:
@@ -154,6 +155,7 @@ class StockMovement(Base):
     __table_args__ = (
         CheckConstraint("change <> 0"),
         CheckConstraint("reason IN ('initial', 'adjust', 'order', 'cancel', 'short_return')"),
+        UniqueConstraint("product_id", "client_request_id"),
     )
 
     product_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("products.id"), index=True)
@@ -161,6 +163,8 @@ class StockMovement(Base):
     reason: Mapped[str]
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    # Only for changes typed by the admin; an order has its own id.
+    client_request_id: Mapped[uuid.UUID | None]
 
 
 class Bill(Base):

@@ -150,6 +150,10 @@ void main() {
       await tap(tester, find.byIcon(Icons.remove).first);
       await tap(tester, find.text(text.paidPartial));
       await formPage('deliver-part');
+      await tester.enterText(find.byType(TextFormField), '1234567.50');
+      await tap(tester, find.widgetWithText(FilledButton, text.deliver));
+      await page('deliver-confirm');
+      await tap(tester, find.text(text.cancel));
       await back();
       await back();
       await openTab(text.shops);

@@ -161,7 +161,7 @@
       }
     }
   },
-  "moneyTaken": "සල්ලි",
+  "moneyTaken": "ගත්ත සල්ලි",
   "paidFull": "ඔක්කොම ගත්තා",
   "paidPartial": "කොටසක් ගත්තා",
   "paidNone": "ණයට",
@@ -299,6 +299,14 @@
   },
   "staysOnCredit": "ඉතුරු {amount} ණයට",
   "@staysOnCredit": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "moreThanBill": "බිලට වඩා {amount} වැඩියි. ගාණ හරිද?",
+  "@moreThanBill": {
     "placeholders": {
       "amount": {
         "type": "String"

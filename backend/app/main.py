@@ -3,7 +3,9 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -31,6 +33,13 @@ app = FastAPI(title="Sribees Wholesale API", lifespan=lifespan)
 for module in (accounts, auth, bills, orders, payments, products, shops):
     app.include_router(module.router, prefix="/api/v1")
 app.mount("/media", StaticFiles(directory=settings.media_root), name="media")
+
+
+@app.exception_handler(RequestValidationError)
+def refuse_bad_values(_: Request, error: RequestValidationError) -> JSONResponse:
+    """Say what is wrong without repeating it: it can be a password or unprintable."""
+    problems = [{key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()]
+    return JSONResponse({"detail": problems}, 422)
 
 
 @app.get("/health")

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models import StockMovement
-from tests.conftest import Api, add_product
+from tests.conftest import Api, add_product, change_stock
 
 
 def picture(kind: str = "PNG", size: tuple[int, int] = (2000, 1000)) -> bytes:
@@ -67,11 +67,11 @@ def test_bad_values_are_refused(admin: Api, bad: dict) -> None:
 
 
 def test_stock_changes_are_recorded_and_never_go_below_zero(admin: Api, db: Session) -> None:
-    path = f"/products/{add_product(admin, stock=10)['id']}/stock"
+    product = add_product(admin, stock=10)
 
-    assert admin("POST", path, json={"change": 5})["stock_qty"] == 15
-    assert admin("POST", path, json={"change": -3})["stock_qty"] == 12
-    refused = admin("POST", path, 409, json={"change": -13})
+    assert change_stock(admin, product, 5)["stock_qty"] == 15
+    assert change_stock(admin, product, -3)["stock_qty"] == 12
+    refused = change_stock(admin, product, -13, 409)
 
     assert refused["detail"] == {"code": "not_enough_stock", "stock_qty": 12}
     movements = db.execute(

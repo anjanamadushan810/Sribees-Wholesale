@@ -12,10 +12,12 @@ Money = Annotated[Decimal, Field(gt=0, max_digits=12, decimal_places=2)]
 MoneyOut = Annotated[
     Decimal, PlainSerializer(lambda value: f"{value:.2f}", return_type=str, when_used="json")
 ]
+# PostgreSQL cannot keep the invisible NUL character.
+Text = Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")]
 RequiredText = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    Text, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
 ]
-OptionalText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+OptionalText = Annotated[Text, StringConstraints(strip_whitespace=True, max_length=500)]
 Password = Annotated[str, Field(max_length=200)]
 
 

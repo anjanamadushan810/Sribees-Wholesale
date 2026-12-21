@@ -95,7 +95,7 @@
   "deliverTitle": "What was given",
   "given": "Given",
   "restInStock": "The other {count} are still in stock",
-  "moneyTaken": "Money",
+  "moneyTaken": "Money taken",
   "paidFull": "All paid",
   "paidPartial": "Part paid",
   "paidNone": "On credit",
@@ -180,5 +180,6 @@
   "noteOptional": "Note (optional)",
   "billDue": "{amount} left to pay",
   "staysOnCredit": "{amount} stays on credit",
+  "moreThanBill": "{amount} more than the bill. Is the amount right?",
   "manage": "Manage"
 }

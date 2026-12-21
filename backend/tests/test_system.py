@@ -1,5 +1,6 @@
 """Whole days of business, with an independent check of the books afterwards."""
 
+import json
 import random
 import uuid
 from collections.abc import Callable
@@ -11,7 +12,7 @@ from sqlalchemy import text
 
 from app.core.db import engine
 from tests.books import check_books
-from tests.conftest import SHOP_PASSWORD, Api, add_product, deliver, place, stock
+from tests.conftest import SHOP_PASSWORD, Api, add_product, change_stock, deliver, place, stock
 
 
 def pay(admin: Api, shop: Api, amount: str) -> dict:
@@ -69,7 +70,7 @@ def test_one_business_day_step_by_step(admin: Api, client) -> None:
     admin("POST", f"/bills/{bill['id']}/settle", json=settle)
     cancelled = place(nimal, (rice, 8))
     admin("POST", f"/orders/{cancelled['id']}/cancel")
-    admin("POST", f"/products/{rice['id']}/stock", json={"change": -3})
+    change_stock(admin, rice, -3)
 
     assert (stock(admin, rice), stock(admin, oil)) == (85, 17)
     assert check_books(admin) == {"nimal": Decimal("15000.25")}
@@ -148,7 +149,11 @@ class Business:
             price = f"{rng.randint(1, 99_999) / 100:.2f}"
             self.send(self.admin, "PATCH", path, {"shop_price": price})
         else:
-            self.send(self.admin, "POST", f"{path}/stock", {"change": rng.randint(-10, 40)})
+            body = {
+                "client_request_id": str(uuid.UUID(int=rng.getrandbits(128))),
+                "change": rng.randint(-10, 40),
+            }
+            self.send(self.admin, "POST", f"{path}/stock", body)
 
     def work(self, rng: random.Random) -> None:
         jobs = [self.order, self.close_order, self.receive]
@@ -221,6 +226,7 @@ def test_cancel_and_deliver_at_once_do_only_one(admin: Api, shop: Api) -> None:
 def test_strange_text_is_refused_or_stored_but_never_crashes(admin: Api) -> None:
     for name in ("'; DROP TABLE bills; --", "<script>", "🧼 සබන්", "%_\\"):
         body = {
+            "client_request_id": str(uuid.uuid4()),
             "name": name,
             "size_value": "1",
             "size_unit": "kg",
@@ -233,28 +239,65 @@ def test_strange_text_is_refused_or_stored_but_never_crashes(admin: Api) -> None
         assert response.status_code == 422 or found["total"] == 1
 
 
-# Known problems. Strict: the test fails as soon as the problem is fixed, as a
-# reminder to turn it into a normal test.
+@pytest.mark.parametrize("bad", ["\\u0000", "\\ud800"])
+def test_text_that_cannot_be_stored_is_refused(admin: Api, shop: Api, bad: str) -> None:
+    """A NUL character and half of an emoji, as they arrive in JSON."""
+    soap = add_product(admin)
+    sunil = {"username": "sunil", "password": "secret-1", "shop_name": "Sunil"}
+    money = {"client_request_id": str(uuid.uuid4()), "amount": "1"}
+    account = f"/shops/{shop.user['id']}"
+    for method, path, body in (
+        ("POST", "/auth/login", {"username": "a?b", "password": "secret-1"}),
+        ("PATCH", f"/products/{soap['id']}", {"name": "a?b"}),
+        ("POST", "/shops", sunil | {"username": "a?b"}),
+        ("POST", "/shops", sunil | {"shop_name": "a?b"}),
+        ("PATCH", account, {"address": "a?b"}),
+        ("POST", f"{account}/payments", money | {"note": "a?b"}),
+    ):
+        response = admin.client.request(
+            method,
+            f"/api/v1{path}",
+            content=json.dumps(body).replace("?", bad),
+            headers=admin.headers | {"Content-Type": "application/json"},
+        )
+        assert response.status_code == 422, (path, body, response.text)
+        assert "secret-1" not in response.text
+    for path in ("/products", "/shops"):
+        admin("GET", path, 422, params={"search": "a\x00b"})
 
 
-@pytest.mark.xfail(strict=True, reason="an invisible NUL character causes a server error")
-def test_a_nul_character_is_refused(admin: Api) -> None:
-    body = {"username": "a\x00b", "password": "secret-1"}
-    response = admin.client.post("/api/v1/auth/login", json=body)
-    assert response.status_code in (401, 422)
+def at_once(admin: Api, path: str, body: dict) -> set[int]:
+    """Send one request six times at the same moment."""
+
+    def send(_: int) -> int:
+        url = f"/api/v1{path}"
+        return admin.client.post(url, json=body, headers=admin.headers).status_code
+
+    with ThreadPoolExecutor(6) as pool:
+        return set(pool.map(send, range(6)))
 
 
-@pytest.mark.xfail(strict=True, reason="stock changes have no request id")
-def test_sending_the_same_stock_change_twice_counts_once(admin: Api) -> None:
+def test_sending_the_same_stock_change_again_counts_once(admin: Api) -> None:
     soap = add_product(admin, stock=10)
-    body = {"change": 5, "client_request_id": str(uuid.uuid4())}
-    for _ in range(2):
-        admin("POST", f"/products/{soap['id']}/stock", json=body)
+    path = f"/products/{soap['id']}/stock"
+
+    add = {"client_request_id": str(uuid.uuid4()), "change": 5}
+    assert at_once(admin, path, add) == {200}
     assert stock(admin, soap) == 15
 
+    # Nothing is left after the first one, so the second must not say "not enough".
+    take_all = {"client_request_id": str(uuid.uuid4()), "change": -15}
+    for _ in range(2):
+        assert admin("POST", path, json=take_all)["stock_qty"] == 0
 
-@pytest.mark.xfail(strict=True, reason="new products have no request id")
-def test_sending_the_same_new_product_twice_creates_one(admin: Api) -> None:
+    # The same amount on purpose, with a new id, does count.
+    for _ in range(2):
+        change_stock(admin, soap, 5)
+    assert stock(admin, soap) == 10
+    check_books(admin)
+
+
+def test_sending_the_same_new_product_again_creates_one(admin: Api) -> None:
     body = {
         "client_request_id": str(uuid.uuid4()),
         "name": "Soap",
@@ -264,6 +307,11 @@ def test_sending_the_same_new_product_twice_creates_one(admin: Api) -> None:
         "mrp": "100",
         "stock_qty": 10,
     }
-    for _ in range(2):
-        admin("POST", "/products", 201, json=body)
-    assert admin("GET", "/products")["total"] == 1
+    assert at_once(admin, "/products", body) == {201}
+    products = admin("GET", "/products")
+    assert (products["total"], products["items"][0]["stock_qty"]) == (1, 10)
+    check_books(admin)
+
+
+def test_stock_changes_need_a_request_id(admin: Api) -> None:
+    admin("POST", f"/products/{add_product(admin)['id']}/stock", 422, json={"change": 5})

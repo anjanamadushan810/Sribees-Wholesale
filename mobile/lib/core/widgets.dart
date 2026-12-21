@@ -52,6 +52,7 @@ String errorText(AppText text, Object error) => switch (error) {
     'bad_username' => text.errorBadUsername,
     'username_taken' => text.errorUsernameTaken,
     'order_closed' => text.errorOrderClosed,
+    'cart_problems' => text.cartNeedsChanges,
     'nothing_delivered' => text.errorNothingDelivered,
     'not_enough_stock' => text.errorNotEnoughStock,
     'bill_already_paid' => text.errorBillAlreadyPaid,
@@ -65,11 +66,13 @@ String errorText(AppText text, Object error) => switch (error) {
   _ => text.errorUnknown,
 };
 
-/// [danger] is for work that throws something away.
+/// [danger] is for work that throws something away or looks like a mistake.
+/// [details] are the numbers to check before saying yes.
 Future<bool> confirm(
   BuildContext context,
   String question, {
   bool danger = false,
+  List<Widget> details = const [],
 }) async {
   final answer = await showDialog<bool>(
     context: context,
@@ -91,6 +94,8 @@ Future<bool> confirm(
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
+            if (details.isNotEmpty) const SizedBox(height: 14),
+            ...details,
             const SizedBox(height: 22),
             Row(
               spacing: 12,

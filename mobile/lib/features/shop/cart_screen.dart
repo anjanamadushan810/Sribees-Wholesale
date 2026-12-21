@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/widgets.dart';
 import '../../l10n/app_localizations.dart';
@@ -34,22 +33,17 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final text = context.text;
     final total = formatMoney(ref.read(cartProvider).total);
     if (!await confirm(context, text.placeOrderConfirm(total))) return;
-    try {
-      final order = await ref
-          .read(cartProvider.notifier)
-          .placeOrder(_note.text.trim());
-      if (!mounted) return;
-      _note.clear();
-      widget.onOrdered();
-      await showDone(
-        context,
-        text.orderPlaced(order.number),
-        formatMoney(order.total),
-      );
-    } on ApiException catch (error) {
-      if (error.code != 'cart_problems') rethrow;
-      if (mounted) context.showMessage(text.cartNeedsChanges);
-    }
+    final order = await ref
+        .read(cartProvider.notifier)
+        .placeOrder(_note.text.trim());
+    if (!mounted) return;
+    _note.clear();
+    widget.onOrdered();
+    await showDone(
+      context,
+      text.orderPlaced(order.number),
+      formatMoney(order.total),
+    );
   }
 
   static String? _problem(AppText text, CartLine line) =>

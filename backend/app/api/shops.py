@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Db, Limit, Offset, current_admin
 from app.api.errors import api_error, not_found
-from app.api.schemas import Money, OptionalText, Page, Password, RequiredText, ShopOut
+from app.api.schemas import Money, OptionalText, Page, Password, RequiredText, ShopOut, Text
 from app.models import Bill, LoginSession, User
 from app.services.accounts import normalize_username, set_password
 from app.services.billing import shop_balance, shop_balance_sql
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/shops", tags=["shops"], dependencies=[Depends(curren
 
 
 class ShopIn(BaseModel):
-    username: str
+    username: Text
     password: Password
     shop_name: RequiredText
     owner_name: OptionalText = ""
@@ -57,7 +57,7 @@ def shop_out(db: Session, shop: User) -> ShopOut:
 
 
 @router.get("")
-def list_shops(db: Db, search: str = "", limit: Limit = 50, offset: Offset = 0) -> Page[ShopOut]:
+def list_shops(db: Db, search: Text = "", limit: Limit = 50, offset: Offset = 0) -> Page[ShopOut]:
     """The shops that owe the most come first."""
     shops = select(User, shop_balance_sql.label("balance")).where(User.role == "shop")
     for word in search.split():

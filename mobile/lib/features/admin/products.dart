@@ -96,6 +96,8 @@ class _ProductFormState extends ConsumerState<ProductForm> {
 
   /// Set after the first save, so a failed photo does not create it again.
   late Product? _product = widget.product;
+  final _newProductId = RequestId();
+  final _stockChangeId = RequestId();
   late final _name = TextEditingController(text: _product?.name);
   late final _size = TextEditingController(
     text: _product == null
@@ -141,6 +143,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final api = ref.read(apiProvider);
+    final lists = ref.read(dataVersionProvider.notifier);
     final values = {
       'name': _name.text.trim(),
       'size_value': moneyForApi(parseTypedMoney(_size.text)!),
@@ -150,17 +153,21 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     };
     final existing = _product;
     final saved = Product.fromJson(
-      existing == null
-          ? await api.post('/products', {
-              ...values,
-              'stock_qty': int.parse(_stock.text.trim()),
-            })
-          : await api.patch('/products/${existing.id}', {
-              ...values,
-              'is_active': _isActive,
-            }),
+      await lists.afterwards(
+        existing == null
+            ? api.post(
+                '/products',
+                _newProductId.addTo({
+                  ...values,
+                  'stock_qty': int.parse(_stock.text.trim()),
+                }),
+              )
+            : api.patch('/products/${existing.id}', {
+                ...values,
+                'is_active': _isActive,
+              }),
+      ),
     );
-    ref.read(dataVersionProvider.notifier).changed();
     if (mounted) setState(() => _product = saved);
     final photo = _photo;
     if (photo != null) {
@@ -170,7 +177,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
           'file': MultipartFile.fromBytes(photo, filename: 'photo.jpg'),
         }),
       );
-      ref.read(dataVersionProvider.notifier).changed();
+      lists.changed();
     }
     if (!mounted) return;
     context.showMessage(context.text.saved);
@@ -182,12 +189,18 @@ class _ProductFormState extends ConsumerState<ProductForm> {
       context: context,
       builder: (_) => _StockDialog(stock: _product!.stock),
     );
-    if (change == null) return;
-    final json = await ref.read(apiProvider).post(
-      '/products/${_product!.id}/stock',
-      {'change': change},
-    );
-    ref.read(dataVersionProvider.notifier).changed();
+    if (change == null || !mounted) return;
+    final json = await ref
+        .read(dataVersionProvider.notifier)
+        .afterwards(
+          ref
+              .read(apiProvider)
+              .post(
+                '/products/${_product!.id}/stock',
+                _stockChangeId.addTo({'change': change}),
+              ),
+        );
+    _stockChangeId.done();
     if (mounted) setState(() => _product = Product.fromJson(json));
   }
 

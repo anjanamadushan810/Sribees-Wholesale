@@ -12,6 +12,7 @@ def change_stock(
     reason: str,
     user_id: uuid.UUID,
     order_id: uuid.UUID | None = None,
+    client_request_id: uuid.UUID | None = None,
 ) -> None:
     """The only place that changes stock. The product row must be locked by the caller."""
     if change == 0:
@@ -26,5 +27,6 @@ def change_stock(
             reason=reason,
             user_id=user_id,
             order_id=order_id,
+            client_request_id=client_request_id,
         )
     )
