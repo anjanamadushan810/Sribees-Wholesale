@@ -1,0 +1,39 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+key.properties
+*service-account*.json
+*firebase-adminsdk*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Uploaded product photos and database dumps
+/backend/media/
+*.dump
+*.sql.gz
+
+# Flutter and Android
+.dart_tool/
+.flutter-plugins-dependencies
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+
+# Editors and OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
