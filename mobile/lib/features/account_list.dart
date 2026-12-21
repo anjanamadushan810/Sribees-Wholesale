@@ -92,7 +92,7 @@ class AccountList extends StatelessWidget {
               ],
             ),
           ),
-          Flexible(
+          Expanded(
             flex: 2,
             child: FitText(
               '${entry.isBill ? '+' : '−'} ${formatMoney(entry.amount)}',

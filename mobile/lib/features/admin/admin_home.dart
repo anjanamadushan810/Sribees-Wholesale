@@ -139,8 +139,16 @@ class _More extends ConsumerWidget {
                 const SizedBox(height: 10),
                 const Divider(),
                 const SizedBox(height: 6),
-                ValueRow(text.shopsOwing, '${summary['shops_owing']}'),
-                ValueRow(text.pendingOrders, '${summary['pending_orders']}'),
+                ValueRow(
+                  text.shopsOwing,
+                  '${summary['shops_owing']}',
+                  longLabel: true,
+                ),
+                ValueRow(
+                  text.pendingOrders,
+                  '${summary['pending_orders']}',
+                  longLabel: true,
+                ),
               ],
             ),
           ),

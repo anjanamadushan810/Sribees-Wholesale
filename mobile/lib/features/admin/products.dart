@@ -272,7 +272,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
           ],
         ),
         FormSection(
-          title: text.products,
+          title: text.details,
           children: [
             TextFormField(
               controller: _name,

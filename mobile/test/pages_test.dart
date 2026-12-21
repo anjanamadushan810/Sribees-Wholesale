@@ -184,7 +184,7 @@ void main() {
       await tap(tester, find.byType(FloatingActionButton));
       await formPage('new-product');
       await back();
-      await tap(tester, find.textContaining('Soap'));
+      await tap(tester, find.textContaining(' Tea'));
       await page('edit-product');
       await tap(tester, find.text(text.changeStock));
       await formPage('change-stock');

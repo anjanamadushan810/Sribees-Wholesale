@@ -173,5 +173,6 @@
   "fullDebt": "Full debt: {amount}",
   "loginHint": "Log in to your account",
   "errorCamera": "Cannot get a photo. Allow the camera in the phone settings.",
-  "atMost": "At most {count}"
+  "atMost": "At most {count}",
+  "details": "Details"
 }

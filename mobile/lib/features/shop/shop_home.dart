@@ -230,8 +230,9 @@ class ProductRow extends ConsumerWidget {
                       ),
                     ),
                     Text(product.sizeText, style: theme.bodySmall),
-                    Text(
+                    FitText(
                       formatMoney(product.shopPrice),
+                      alignment: Alignment.centerLeft,
                       style: inCart
                           ? theme.bodyLarge?.copyWith(color: AppColors.muted)
                           : theme.titleLarge?.copyWith(

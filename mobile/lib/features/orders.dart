@@ -71,13 +71,14 @@ class RecordCard extends StatelessWidget {
               const Icon(Icons.chevron_right, color: AppColors.muted),
             ],
           ),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
+            runSpacing: 6,
             children: [
               StatusLabel(status),
-              Expanded(
-                child: FitText(formatMoney(amount), style: theme.titleLarge),
-              ),
+              Text(formatMoney(amount), style: theme.titleLarge),
             ],
           ),
         ],
@@ -107,24 +108,20 @@ class RecordHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: theme.headlineSmall),
-                    Text(
-                      shopName,
-                      style: theme.bodyLarge?.copyWith(color: AppColors.muted),
-                    ),
-                  ],
-                ),
-              ),
+              Text(title, style: theme.headlineSmall),
               StatusLabel(status),
             ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            shopName,
+            style: theme.bodyLarge?.copyWith(color: AppColors.muted),
           ),
           const SizedBox(height: 10),
           const Divider(),
@@ -183,7 +180,7 @@ class ItemRows extends StatelessWidget {
                     ],
                   ),
                 ),
-                Flexible(
+                Expanded(
                   flex: 2,
                   child: FitText(
                     formatMoney(item.total),

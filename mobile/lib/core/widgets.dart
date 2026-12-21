@@ -518,10 +518,19 @@ class ProductPhoto extends StatelessWidget {
 
 /// A label on the left and a value on the right.
 class ValueRow extends StatelessWidget {
-  const ValueRow(this.label, this.value, {super.key, this.strong = false});
+  const ValueRow(
+    this.label,
+    this.value, {
+    super.key,
+    this.strong = false,
+    this.longLabel = false,
+  });
 
   final String label, value;
   final bool strong;
+
+  /// Gives the label more of the width than the value.
+  final bool longLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -532,6 +541,7 @@ class ValueRow extends StatelessWidget {
         spacing: 16,
         children: [
           Expanded(
+            flex: longLabel ? 3 : 2,
             child: Text(
               label,
               style: strong
@@ -539,8 +549,8 @@ class ValueRow extends StatelessWidget {
                   : theme.bodyLarge?.copyWith(color: AppColors.muted),
             ),
           ),
-          Flexible(
-            flex: 2,
+          Expanded(
+            flex: longLabel ? 2 : 3,
             child: FitText(
               value,
               style: strong ? theme.titleLarge : theme.titleMedium,

@@ -73,7 +73,7 @@ class _ShopCard extends StatelessWidget {
               ],
             ),
           ),
-          Flexible(
+          Expanded(
             flex: 2,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -206,23 +206,16 @@ class _ShopInfo extends StatelessWidget {
               _detail(context, Icons.person_outline, shop.username),
             ],
           ),
-          Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => context.open<void>(ShopForm(shop: shop)),
-                  child: Text(text.editShop, textAlign: TextAlign.center),
-                ),
-              ),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () =>
-                      context.open<void>(ResetPasswordScreen(shop: shop)),
-                  child: Text(text.resetPassword, textAlign: TextAlign.center),
-                ),
-              ),
-            ],
+          OutlinedButton.icon(
+            onPressed: () => context.open<void>(ShopForm(shop: shop)),
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(text.editShop),
+          ),
+          OutlinedButton.icon(
+            onPressed: () =>
+                context.open<void>(ResetPasswordScreen(shop: shop)),
+            icon: const Icon(Icons.lock_reset),
+            label: Text(text.resetPassword),
           ),
         ],
       ),

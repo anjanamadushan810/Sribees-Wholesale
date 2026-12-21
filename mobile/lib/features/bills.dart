@@ -88,6 +88,7 @@ class BillScreen extends ConsumerWidget {
                         ValueRow(
                           formatDate(payment.paidAt),
                           formatMoney(payment.amount),
+                          longLabel: true,
                         ),
                     ],
                   ),

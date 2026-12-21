@@ -238,6 +238,7 @@ class _VoidSheetState extends ConsumerState<_VoidSheet> {
           ValueRow(
             formatDate(widget.payment.at),
             formatMoney(widget.payment.amount),
+            longLabel: true,
           ),
           TextFormField(
             controller: _reason,
