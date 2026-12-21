@@ -8,7 +8,12 @@ version = "0.1.0"
 description = "Sribees Wholesale API: products, orders, bills and shop credit accounts"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic==1.15.2",
+    "argon2-cffi==23.1.0",
     "fastapi==0.115.12",
+    "psycopg[binary]==3.2.6",
+    "pydantic-settings==2.9.1",
+    "sqlalchemy==2.0.40",
     "uvicorn[standard]==0.34.2",
 ]
 
@@ -16,7 +21,7 @@ dependencies = [
 dev = [
     "httpx==0.28.1",
     "pytest==8.3.5",
-    "ruff==0.11.6",
+    "ruff==0.16.4",
 ]
 
 [tool.setuptools.packages.find]
@@ -35,3 +40,4 @@ ignore = ["B008"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106"]
+"alembic/versions/*" = ["E501"]

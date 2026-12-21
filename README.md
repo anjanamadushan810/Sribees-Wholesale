@@ -15,25 +15,34 @@ The app talks only to the API, never directly to the database.
 
 ## Status
 
-In development. `backend/` has only a health check so far, and `mobile/` shows
-only the app name.
+In development. `mobile/` shows only the app name so far.
 
-GitHub Actions checks each part on every push that changes it. The Mobile
-workflow also builds a test APK: open a run and download
-`sribees-wholesale-apk`.
+GitHub Actions checks each part on every push that changes it. To build a test
+APK, start the Mobile workflow by hand (Actions > Mobile > Run workflow) and
+download `sribees-wholesale-apk` from the finished run.
 
 ## Run the backend
 
-Needs Python 3.12.
+Needs Python 3.12 and a PostgreSQL 17 database.
 
 ```
 cd backend
 pip install -e ".[dev]"
+cp .env.example .env        # then fill in the values
+alembic upgrade head        # creates or updates the tables
 uvicorn app.main:app --reload
 ```
 
-`http://127.0.0.1:8000/health` should answer `{"status":"ok"}`. Run the tests
-with `pytest`.
+The first start creates the admin from `ADMIN_USERNAME` and `ADMIN_PASSWORD`.
+Later starts leave an existing admin alone. If the password is lost, run
+`python -m app.cli reset-admin-password`.
+
+`http://127.0.0.1:8000/health` answers `{"status":"ok"}` when the API can reach
+the database. To move to another PostgreSQL server, change `DATABASE_URL`, run
+`alembic upgrade head` and restart.
+
+`pytest` empties the database it runs against, so it only accepts one whose name
+ends in `_test`.
 
 ## Run the app
 
