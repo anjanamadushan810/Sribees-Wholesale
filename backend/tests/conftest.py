@@ -1,5 +1,6 @@
 import os
 import tempfile
+import uuid
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -102,3 +103,26 @@ def new_shop(client: TestClient, admin: Api) -> Callable[[str], Api]:
 @pytest.fixture
 def shop(new_shop: Callable[[str], Api]) -> Api:
     return new_shop("nimal")
+
+
+def place(shop: Api, *lines: tuple[dict, int], status: int = 201, **extra: Any) -> dict:
+    """Order (product, quantity) pairs at the prices the shop was shown."""
+    items = [
+        {"product_id": product["id"], "qty": qty, "shop_price": product["shop_price"]}
+        for product, qty in lines
+    ]
+    body = {"client_request_id": str(uuid.uuid4()), "items": items} | extra
+    return shop("POST", "/orders", status, json=body)
+
+
+def deliver(
+    admin: Api, order: dict, *, status: int = 200, payment: str = "none", **extra: Any
+) -> dict:
+    items = [{"item_id": item["id"], "qty": item["qty_ordered"]} for item in order["items"]]
+    body = {"items": items, "payment": payment} | extra
+    return admin("POST", f"/orders/{order['id']}/deliver", status, json=body)
+
+
+def stock(admin: Api, product: dict) -> int:
+    items = admin("GET", "/products", params={"include_inactive": True})["items"]
+    return next(item["stock_qty"] for item in items if item["id"] == product["id"])

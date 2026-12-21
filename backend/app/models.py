@@ -113,6 +113,20 @@ class Order(Base):
 
     shop: Mapped[User] = relationship()
     items: Mapped[list["OrderItem"]] = relationship(order_by="OrderItem.name")
+    bill: Mapped["Bill | None"] = relationship(back_populates="order")
+
+    @property
+    def shop_name(self) -> str:
+        return self.shop.shop_name
+
+    @property
+    def total(self) -> Decimal:
+        """What was delivered; before that, what was ordered."""
+        total = Decimal(0)
+        for item in self.items:
+            qty = item.qty_ordered if item.qty_delivered is None else item.qty_delivered
+            total += item.unit_price * qty
+        return total
 
 
 class OrderItem(Base):
@@ -167,7 +181,7 @@ class Bill(Base):
     issued_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
     shop: Mapped[User] = relationship()
-    order: Mapped[Order | None] = relationship()
+    order: Mapped[Order | None] = relationship(back_populates="bill")
 
 
 class Payment(Base):

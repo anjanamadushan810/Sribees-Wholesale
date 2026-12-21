@@ -1,4 +1,5 @@
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -8,9 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Db, Limit, Offset, current_admin
 from app.api.errors import api_error, not_found
-from app.api.schemas import OptionalText, Page, Password, RequiredText, ShopOut
-from app.models import LoginSession, User
+from app.api.schemas import Money, OptionalText, Page, Password, RequiredText, ShopOut
+from app.models import Bill, LoginSession, User
 from app.services.accounts import normalize_username, set_password
+from app.services.billing import shop_balance, shop_balance_sql
 
 router = APIRouter(prefix="/shops", tags=["shops"], dependencies=[Depends(current_admin)])
 
@@ -22,6 +24,8 @@ class ShopIn(BaseModel):
     owner_name: OptionalText = ""
     phone: OptionalText = ""
     address: OptionalText = ""
+    # Debt from before the app was used.
+    opening_balance: Money | None = None
 
 
 class ShopPatch(BaseModel):
@@ -43,9 +47,19 @@ def get_shop(db: Session, shop_id: uuid.UUID) -> User:
     return shop
 
 
+def build_shop(shop: User, balance: Decimal) -> ShopOut:
+    fields = {name: getattr(shop, name) for name in ShopOut.model_fields if name != "balance"}
+    return ShopOut(**fields, balance=balance)
+
+
+def shop_out(db: Session, shop: User) -> ShopOut:
+    return build_shop(shop, shop_balance(db, shop.id))
+
+
 @router.get("")
 def list_shops(db: Db, search: str = "", limit: Limit = 50, offset: Offset = 0) -> Page[ShopOut]:
-    shops = select(User).where(User.role == "shop")
+    """The shops that owe the most come first."""
+    shops = select(User, shop_balance_sql.label("balance")).where(User.role == "shop")
     for word in search.split():
         shops = shops.where(
             or_(
@@ -55,9 +69,11 @@ def list_shops(db: Db, search: str = "", limit: Limit = 50, offset: Offset = 0) 
                 User.phone.icontains(word, autoescape=True),
             )
         )
-    total = db.scalar(select(func.count()).select_from(shops.subquery()))
-    rows = db.scalars(shops.order_by(User.shop_name, User.id).limit(limit).offset(offset))
-    return Page(items=[ShopOut.model_validate(row) for row in rows], total=total)
+    total = db.scalar(select(func.count()).select_from(shops.with_only_columns(User.id).subquery()))
+    rows = db.execute(
+        shops.order_by(shop_balance_sql.desc(), User.shop_name, User.id).limit(limit).offset(offset)
+    )
+    return Page(items=[build_shop(shop, balance) for shop, balance in rows], total=total)
 
 
 @router.post("", status_code=201)
@@ -66,22 +82,29 @@ def create_shop(body: ShopIn, db: Db) -> ShopOut:
         username = normalize_username(body.username)
     except ValueError as error:
         raise api_error(422, "bad_username") from error
-    shop = User(role="shop", username=username, **body.model_dump(exclude={"username", "password"}))
+    shop = User(
+        role="shop",
+        username=username,
+        **body.model_dump(exclude={"username", "password", "opening_balance"}),
+    )
     try:
         set_password(db, shop, body.password)
     except ValueError as error:
         raise api_error(422, "bad_password") from error
     db.add(shop)
     try:
-        db.commit()
+        db.flush()
     except IntegrityError as error:
         raise api_error(409, "username_taken") from error
-    return ShopOut.model_validate(shop)
+    if body.opening_balance:
+        db.add(Bill(shop_id=shop.id, kind="opening", total=body.opening_balance))
+    db.commit()
+    return shop_out(db, shop)
 
 
 @router.get("/{shop_id}")
 def read_shop(shop_id: uuid.UUID, db: Db) -> ShopOut:
-    return ShopOut.model_validate(get_shop(db, shop_id))
+    return shop_out(db, get_shop(db, shop_id))
 
 
 @router.patch("/{shop_id}")
@@ -92,7 +115,7 @@ def update_shop(shop_id: uuid.UUID, body: ShopPatch, db: Db) -> ShopOut:
     if not shop.is_active:
         db.execute(delete(LoginSession).where(LoginSession.user_id == shop.id))
     db.commit()
-    return ShopOut.model_validate(shop)
+    return shop_out(db, shop)
 
 
 @router.post("/{shop_id}/reset-password", status_code=204)

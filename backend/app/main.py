@@ -9,7 +9,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api import auth, products, shops
+from app.api import accounts, auth, bills, orders, payments, products, shops
 from app.core.config import settings
 from app.core.db import SessionLocal, get_db
 from app.services.accounts import ensure_admin
@@ -28,7 +28,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 settings.media_root.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI(title="Sribees Wholesale API", lifespan=lifespan)
-for module in (auth, products, shops):
+for module in (accounts, auth, bills, orders, payments, products, shops):
     app.include_router(module.router, prefix="/api/v1")
 app.mount("/media", StaticFiles(directory=settings.media_root), name="media")
 
