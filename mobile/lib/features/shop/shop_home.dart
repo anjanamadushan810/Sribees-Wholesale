@@ -152,6 +152,7 @@ class _CartBar extends ConsumerWidget {
         spacing: 12,
         children: [
           Expanded(
+            flex: 2,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -167,7 +168,8 @@ class _CartBar extends ConsumerWidget {
               ],
             ),
           ),
-          Flexible(
+          Expanded(
+            flex: 3,
             child: FilledButton(
               onPressed: onTap,
               child: Text(text.viewCart, textAlign: TextAlign.center),
@@ -222,12 +224,12 @@ class ProductRow extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${product.name} ${product.sizeText}',
+                      product.name,
                       style: theme.titleMedium?.copyWith(
                         color: soldOut ? AppColors.muted : null,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    Text(product.sizeText, style: theme.bodySmall),
                     Text(
                       formatMoney(product.shopPrice),
                       style: inCart

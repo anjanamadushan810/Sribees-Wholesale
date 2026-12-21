@@ -11,14 +11,15 @@ class AccountList extends StatelessWidget {
     super.key,
     required this.path,
     this.above,
+    this.below,
     this.balanceAction,
     this.onPaymentTap,
   });
 
   final String path;
 
-  /// Shown before the balance.
-  final Widget? above;
+  /// Shown before and after the balance.
+  final Widget? above, below;
 
   /// A button inside the balance box.
   final Widget? balanceAction;
@@ -37,6 +38,7 @@ class AccountList extends StatelessWidget {
           balance: parseMoney(page['balance'] as String),
           action: balanceAction,
         ),
+        ?below,
         SectionTitle(context.text.history),
       ],
     ),

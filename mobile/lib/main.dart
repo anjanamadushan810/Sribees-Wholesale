@@ -57,6 +57,7 @@ class _SribeesWholesaleAppState extends ConsumerState<SribeesWholesaleApp> {
     final user = session.value;
     return MaterialApp(
       title: 'Sribees Wholesale',
+      debugShowCheckedModeBanner: false,
       navigatorKey: _navigator,
       locale: ref.watch(languageProvider),
       supportedLocales: AppText.supportedLocales,

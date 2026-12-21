@@ -160,10 +160,8 @@ class ItemRows extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        '${item.name} ${item.sizeText}',
-                        style: theme.titleMedium,
-                      ),
+                      Text(item.name, style: theme.titleMedium),
+                      Text(item.sizeText, style: theme.bodySmall),
                       Text(
                         '${item.delivered ?? item.ordered} × '
                         '${formatMoney(item.unitPrice)}',

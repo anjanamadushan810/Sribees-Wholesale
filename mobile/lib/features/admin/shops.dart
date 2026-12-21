@@ -127,7 +127,8 @@ class ShopScreen extends ConsumerWidget {
                       path: '/shops/$shopId/account',
                       onPaymentTap: (payment) =>
                           showVoidSheet(context, payment),
-                      above: _ShopInfo(shop: shop),
+                      above: _ShopName(shop: shop),
+                      below: _ShopInfo(shop: shop),
                       balanceAction: FilledButton(
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.white,
@@ -150,6 +151,37 @@ class ShopScreen extends ConsumerWidget {
   }
 }
 
+class _ShopName extends StatelessWidget {
+  const _ShopName({required this.shop});
+
+  final Shop shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: Row(
+        spacing: 12,
+        children: [
+          IconTile.name(shop.shopName),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(shop.shopName, style: theme.titleLarge),
+                if (shop.ownerName.isNotEmpty)
+                  Text(shop.ownerName, style: theme.bodySmall),
+              ],
+            ),
+          ),
+          if (!shop.isActive) Pill(context.text.disabled),
+        ],
+      ),
+    );
+  }
+}
+
 class _ShopInfo extends StatelessWidget {
   const _ShopInfo({required this.shop});
 
@@ -158,34 +190,11 @@ class _ShopInfo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    final theme = Theme.of(context).textTheme;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Row(
-            spacing: 12,
-            children: [
-              IconTile.name(shop.shopName),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(shop.shopName, style: theme.titleLarge),
-                    if (shop.ownerName.isNotEmpty)
-                      Text(
-                        shop.ownerName,
-                        style: theme.bodyLarge?.copyWith(
-                          color: AppColors.muted,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (!shop.isActive) Pill(text.disabled),
-            ],
-          ),
           Wrap(
             spacing: 18,
             runSpacing: 6,

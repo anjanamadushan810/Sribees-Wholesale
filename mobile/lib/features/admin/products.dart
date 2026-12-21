@@ -60,10 +60,8 @@ class _ProductCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${product.name} ${product.sizeText}',
-                  style: theme.titleMedium,
-                ),
+                Text(product.name, style: theme.titleMedium),
+                Text(product.sizeText, style: theme.bodySmall),
                 Text(
                   formatMoney(product.shopPrice),
                   style: theme.titleMedium?.copyWith(color: AppColors.brand),

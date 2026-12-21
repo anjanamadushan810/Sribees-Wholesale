@@ -37,7 +37,7 @@ void main() {
 
     await logIn(tester, 'Log in');
 
-    expect(find.text('Soap 100 g'), findsOneWidget);
+    expect(find.text('Soap'), findsOneWidget);
     expect(find.text('Sells at Rs. 100.00'), findsOneWidget);
     expect(store.value, contains('"token":"t"'));
   });

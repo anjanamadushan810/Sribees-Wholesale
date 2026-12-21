@@ -191,8 +191,11 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('${item.name} ${item.sizeText}', style: theme.titleMedium),
-          Text(formatMoney(item.unitPrice), style: theme.bodySmall),
+          Text(item.name, style: theme.titleMedium),
+          Text(
+            '${item.sizeText}  •  ${formatMoney(item.unitPrice)}',
+            style: theme.bodySmall,
+          ),
           const SizedBox(height: 8),
           Row(
             spacing: 10,

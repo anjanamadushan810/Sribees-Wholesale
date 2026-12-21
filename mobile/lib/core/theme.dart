@@ -18,6 +18,7 @@ abstract final class AppColors {
   static const errorSoft = Color(0xFFFCE9E7);
 }
 
+const _font = 'NotoSansSinhala';
 const _radius = BorderRadius.all(Radius.circular(12));
 
 OutlineInputBorder _inputBorder(Color color, [double width = 1]) =>
@@ -28,10 +29,13 @@ OutlineInputBorder _inputBorder(Color color, [double width = 1]) =>
 
 ThemeData appTheme() {
   TextStyle style(double size, FontWeight weight, {Color? color}) => TextStyle(
+    // Buttons and bars do not take the font of the theme by themselves.
+    fontFamily: _font,
     fontSize: size,
     fontWeight: weight,
     height: 1.35,
     letterSpacing: 0,
+    wordSpacing: -size * 0.1, // the spaces of this font are wide
     color: color ?? AppColors.ink,
   );
   const regular = FontWeight.w400;
@@ -54,7 +58,7 @@ ThemeData appTheme() {
   const buttonSize = Size(64, 48);
   const buttonPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 10);
   return ThemeData(
-    fontFamily: 'NotoSansSinhala',
+    fontFamily: _font,
     colorScheme: ColorScheme.fromSeed(seedColor: AppColors.brand).copyWith(
       primary: AppColors.brand,
       onPrimary: Colors.white,
@@ -78,7 +82,7 @@ ThemeData appTheme() {
       scrolledUnderElevation: 0,
       centerTitle: false,
       toolbarHeight: 60,
-      titleTextStyle: text.titleLarge?.copyWith(fontFamily: 'NotoSansSinhala'),
+      titleTextStyle: text.titleLarge,
     ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
@@ -133,9 +137,7 @@ ThemeData appTheme() {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: AppColors.brand,
       foregroundColor: Colors.white,
-      extendedTextStyle: text.labelLarge?.copyWith(
-        fontFamily: 'NotoSansSinhala',
-      ),
+      extendedTextStyle: text.labelLarge,
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
@@ -152,7 +154,6 @@ ThemeData appTheme() {
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => text.labelSmall?.copyWith(
-          fontFamily: 'NotoSansSinhala',
           color: states.contains(WidgetState.selected)
               ? AppColors.brand
               : AppColors.muted,
@@ -188,10 +189,7 @@ ThemeData appTheme() {
       behavior: SnackBarBehavior.floating,
       backgroundColor: AppColors.ink,
       shape: buttonShape,
-      contentTextStyle: text.bodyMedium?.copyWith(
-        fontFamily: 'NotoSansSinhala',
-        color: Colors.white,
-      ),
+      contentTextStyle: text.bodyMedium?.copyWith(color: Colors.white),
     ),
     dividerTheme: const DividerThemeData(
       color: AppColors.line,
