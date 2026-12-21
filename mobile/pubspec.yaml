@@ -7,8 +7,18 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  cached_network_image: ^3.4.1
+  dio: ^5.7.0
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.0.0
+  flutter_secure_storage: ^9.2.4
+  image_picker: ^1.1.2
+  intl: any # flutter_localizations decides the version
+  shared_preferences: ^2.3.3
+  uuid: ^4.5.1
 
 dev_dependencies:
   flutter_test:
@@ -16,4 +26,5 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
+  generate: true
   uses-material-design: true

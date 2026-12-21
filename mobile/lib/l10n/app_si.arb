@@ -1,0 +1,237 @@
+{
+  "@@locale": "si",
+  "login": "ඇතුල් වෙන්න",
+  "username": "පරිශීලක නම",
+  "password": "මුරපදය",
+  "logout": "ඉවත් වෙන්න",
+  "logoutConfirm": "ඇප් එකෙන් ඉවත් වෙන්නද?",
+  "changePassword": "මුරපදය මාරු කරන්න",
+  "currentPassword": "දැන් තියෙන මුරපදය",
+  "newPassword": "අලුත් මුරපදය",
+  "newPasswordAgain": "අලුත් මුරපදය ආයෙත්",
+  "passwordsDiffer": "මුරපද දෙක සමාන නෑ",
+  "passwordChanged": "මුරපදය මාරු කළා",
+  "language": "භාෂාව",
+  "required": "මේක පුරවන්න",
+  "save": "සුරකින්න",
+  "cancel": "එපා",
+  "yes": "ඔව්",
+  "ok": "හරි",
+  "retry": "ආයෙත් උත්සාහ කරන්න",
+  "search": "හොයන්න",
+  "products": "බඩු",
+  "cart": "කූඩය",
+  "orders": "ඕඩර්",
+  "bills": "බිල්",
+  "account": "ගිණුම",
+  "shops": "මුදලාලිලා",
+  "more": "තව",
+  "noProducts": "බඩු නෑ",
+  "noOrders": "ඕඩර් නෑ",
+  "noBills": "බිල් නෑ",
+  "noShops": "මුදලාලිලා නෑ",
+  "noEntries": "තාම බිල් හරි ගෙවීම් හරි නෑ",
+  "sellAt": "විකුණන මිල {price}",
+  "@sellAt": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "inStock": "තියෙන ගාණ {count}",
+  "@inStock": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "outOfStock": "ඉවරයි",
+  "add": "දාන්න",
+  "quantity": "ගණන",
+  "cartEmpty": "කූඩය හිස්",
+  "note": "සටහන",
+  "total": "එකතුව",
+  "placeOrder": "ඕඩර් කරන්න",
+  "placeOrderConfirm": "{total} ක ඕඩර් එක දාන්නද?",
+  "@placeOrderConfirm": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPlaced": "ඕඩර් එක දැම්මා: {number}",
+  "@orderPlaced": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "cartNeedsChanges": "සමහර බඩු වෙනස් වෙලා. බලලා ආයෙත් ඕඩර් කරන්න.",
+  "problemStock": "දැන් තියෙන්නේ {count} යි",
+  "@problemStock": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "problemPrice": "මිල {price} ට වෙනස් වුණා",
+  "@problemPrice": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "problemUnavailable": "මේ බඩුව දැන් නෑ. අයින් කරන්න.",
+  "remove": "අයින් කරන්න",
+  "statusPending": "දෙන්න තියෙනවා",
+  "statusDelivered": "දීලා",
+  "statusCancelled": "අවලංගුයි",
+  "billUnpaid": "ගෙවලා නෑ",
+  "billPartlyPaid": "කොටසක් ගෙවලා",
+  "billPaid": "ගෙවලා",
+  "orderedAt": "ඕඩර් කළේ",
+  "deliveredAt": "දුන්නේ",
+  "cancelledAt": "අවලංගු කළේ",
+  "billedAt": "බිල් කළේ",
+  "orderedAndGiven": "ඕඩර් {ordered}, දුන්නේ {given}",
+  "@orderedAndGiven": {
+    "placeholders": {
+      "ordered": {
+        "type": "String"
+      },
+      "given": {
+        "type": "String"
+      }
+    }
+  },
+  "paid": "ගෙවපු ගාණ",
+  "due": "ඉතුරු ගාණ",
+  "payments": "ගෙවීම්",
+  "oldDebt": "පරණ ණය",
+  "debt": "මුළු ණය",
+  "advance": "වැඩිපුර ගෙවපු ගාණ",
+  "payment": "ගෙවීම",
+  "voided": "අවලංගුයි: {reason}",
+  "@voided": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "viewBill": "බිල බලන්න",
+  "errorConnection": "සම්බන්ධ වෙන්න බෑ. Internet බලලා ආයෙත් උත්සාහ කරන්න.",
+  "errorUnknown": "වැරැද්දක් වුණා. ආයෙත් උත්සාහ කරන්න.",
+  "errorWrongLogin": "පරිශීලක නම හරි මුරපදය හරි වැරදියි",
+  "errorTooManyAttempts": "වැරදි වාර ගණන වැඩියි. විනාඩි 15කින් උත්සාහ කරන්න.",
+  "errorAccountDisabled": "මේ ගිණුම නවත්තලා. ඇඩ්මින්ට කතා කරන්න.",
+  "errorLoginRequired": "ආයෙත් ඇතුල් වෙන්න",
+  "errorWrongPassword": "දැන් තියෙන මුරපදය වැරදියි",
+  "errorBadPassword": "මුරපදය කෙටි වැඩියි (මුදලාලි 6, ඇඩ්මින් 8)",
+  "errorBadUsername": "පරිශීලක නම අකුරු 3-30: a-z 0-9 . _ -",
+  "errorUsernameTaken": "ඒ පරිශීලක නම වෙන කෙනෙක් ගත්තා",
+  "errorOrderClosed": "මේ ඕඩර් එක දැනටමත් දීලා හරි අවලංගු කරලා හරි",
+  "errorNothingDelivered": "දෙන ගාණ ඔක්කොම 0 යි. ඒ වෙනුවට ඕඩර් එක අවලංගු කරන්න.",
+  "errorNotEnoughStock": "ස්ටොක් එකේ ඒ තරම් නෑ",
+  "errorBillAlreadyPaid": "මේ බිල දැනටමත් ගෙවලා",
+  "errorAmountChanged": "බිලේ ඉතුරු ගාණ වෙනස් වෙලා. ආයෙත් බලන්න.",
+  "errorDateInFuture": "ඉස්සරහට තියෙන දිනයක් දාන්න බෑ",
+  "errorAlreadyVoided": "මේ ගෙවීම දැනටමත් අවලංගු කරලා",
+  "errorBadPhoto": "මේ ෆොටෝ එක ගන්න බෑ",
+  "errorPhotoTooLarge": "ෆොටෝ එක ලොකු වැඩියි",
+  "errorBadAmount": "හරි ගාණක් දාන්න. උදා: 1250.50",
+  "errorBadNumber": "හරි ගණනක් දාන්න",
+  "toDeliver": "දෙන්න තියෙන",
+  "delivered": "දීපු",
+  "cancelled": "අවලංගු",
+  "deliver": "බඩු දුන්නා",
+  "deliverTitle": "දෙන බඩු",
+  "given": "දුන්න ගාණ",
+  "restInStock": "ඉතුරු {count} ස්ටොක් එකේ තියෙනවා",
+  "@restInStock": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyTaken": "සල්ලි",
+  "paidFull": "ඔක්කොම ගත්තා",
+  "paidPartial": "කොටසක් ගත්තා",
+  "paidNone": "ණයට",
+  "amount": "ගාණ",
+  "deliverConfirm": "{total} ක බිල හදන්නද?",
+  "@deliverConfirm": {
+    "placeholders": {
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "orderDelivered": "බිල හැදුවා",
+  "cancelOrder": "ඕඩර් එක අවලංගු කරන්න",
+  "cancelOrderConfirm": "මේ ඕඩර් එක අවලංගු කරන්නද? බඩු ආයෙත් ස්ටොක් එකට එකතු වෙනවා.",
+  "settle": "මේ බිල ගෙව්වා",
+  "settleConfirm": "{amount} ගත්තා කියලා බිල වහන්නද?",
+  "@settleConfirm": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "receiveMoney": "ගාණක් ගත්තා",
+  "receiveHint": "පරණම බිලේ ඉඳන් කැපෙනවා",
+  "receiveConfirm": "{shop} ගෙන් {amount} ගත්තද?",
+  "@receiveConfirm": {
+    "placeholders": {
+      "shop": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paymentSaved": "ගෙවීම සටහන් කළා",
+  "paidOn": "ගෙවපු දිනය",
+  "voidPayment": "ගෙවීම අවලංගු කරන්න",
+  "voidReason": "හේතුව",
+  "newShop": "අලුත් මුදලාලි",
+  "editShop": "විස්තර වෙනස් කරන්න",
+  "shopName": "කඩේ නම",
+  "ownerName": "මුදලාලිගේ නම",
+  "phone": "දුරකථන අංකය",
+  "address": "ලිපිනය",
+  "openingBalance": "පරණ ණය (තියෙනවා නම්)",
+  "resetPassword": "අලුත් මුරපදයක් දෙන්න",
+  "disabled": "නවත්තලා",
+  "accountActive": "ගිණුම වැඩ",
+  "saved": "සුරැකුවා",
+  "newProduct": "අලුත් බඩුවක්",
+  "editProduct": "බඩුව වෙනස් කරන්න",
+  "productName": "බඩුවේ නම",
+  "size": "ප්‍රමාණය",
+  "unit": "ඒකකය",
+  "shopPrice": "මුදලාලිට දෙන මිල",
+  "mrp": "විකුණන මිල",
+  "stock": "ස්ටොක්",
+  "changeStock": "ස්ටොක් වෙනස් කරන්න",
+  "addStock": "එකතු කරන්න",
+  "removeStock": "අඩු කරන්න",
+  "showInApp": "මුදලාලිලාට පෙන්නන්න",
+  "photo": "ෆොටෝ",
+  "camera": "කැමරාව",
+  "gallery": "ගැලරිය",
+  "hidden": "හංගලා",
+  "pendingOrders": "දෙන්න තියෙන ඕඩර්",
+  "allDebt": "මුදලාලිලාගේ මුළු ණය",
+  "shopsOwing": "ණය තියෙන මුදලාලිලා",
+  "summary": "සාරාංශය"
+}

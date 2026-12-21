@@ -15,7 +15,7 @@ The app talks only to the API, never directly to the database.
 
 ## Status
 
-In development. `mobile/` shows only the app name so far.
+In development. `mobile/` has every screen except order notifications.
 
 GitHub Actions checks each part on every push that changes it. To build a test
 APK, start the Mobile workflow by hand (Actions > Mobile > Run workflow) and
@@ -50,7 +50,7 @@ Needs Flutter 3.47.6 and an Android phone or emulator.
 
 ```
 cd mobile
-flutter run
+flutter run --dart-define=API_BASE_URL=http://<this computer>:8000
 ```
 
 ## Secrets

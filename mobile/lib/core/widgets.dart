@@ -1,0 +1,468 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../l10n/app_localizations.dart';
+import 'api.dart';
+import 'format.dart';
+import 'models.dart';
+
+extension AppTextContext on BuildContext {
+  AppText get text => AppText.of(this);
+
+  void showMessage(String message) {
+    ScaffoldMessenger.of(this)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<T?> open<T>(Widget screen) =>
+      Navigator.of(this).push<T>(MaterialPageRoute(builder: (_) => screen));
+}
+
+String errorText(AppText text, Object error) => switch (error) {
+  ApiException(:final code) => switch (code) {
+    ApiException.noConnection => text.errorConnection,
+    'wrong_login' => text.errorWrongLogin,
+    'too_many_attempts' => text.errorTooManyAttempts,
+    'account_disabled' => text.errorAccountDisabled,
+    'login_required' => text.errorLoginRequired,
+    'wrong_password' => text.errorWrongPassword,
+    'bad_password' => text.errorBadPassword,
+    'bad_username' => text.errorBadUsername,
+    'username_taken' => text.errorUsernameTaken,
+    'order_closed' => text.errorOrderClosed,
+    'nothing_delivered' => text.errorNothingDelivered,
+    'not_enough_stock' => text.errorNotEnoughStock,
+    'bill_already_paid' => text.errorBillAlreadyPaid,
+    'amount_changed' => text.errorAmountChanged,
+    'date_in_future' => text.errorDateInFuture,
+    'already_voided' => text.errorAlreadyVoided,
+    'bad_photo' => text.errorBadPhoto,
+    'photo_too_large' => text.errorPhotoTooLarge,
+    _ => text.errorUnknown,
+  },
+  _ => text.errorUnknown,
+};
+
+Future<bool> confirm(BuildContext context, String question) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      content: Text(question, style: Theme.of(context).textTheme.titleMedium),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(context.text.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(context.text.yes),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}
+
+/// A button that waits for its work, cannot be pressed twice and shows errors.
+class ActionButton extends StatefulWidget {
+  const ActionButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.secondary = false,
+  });
+
+  final String label;
+  final Future<void> Function()? onPressed;
+  final IconData? icon;
+  final bool secondary;
+
+  @override
+  State<ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends State<ActionButton> {
+  bool _busy = false;
+
+  Future<void> _run() async {
+    setState(() => _busy = true);
+    try {
+      await widget.onPressed!();
+    } on ApiException catch (error) {
+      if (mounted) context.showMessage(errorText(context.text, error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = _busy || widget.onPressed == null ? null : _run;
+    final icon = _busy
+        ? const SizedBox.square(
+            dimension: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : widget.icon == null
+        ? null
+        : Icon(widget.icon);
+    final label = Text(widget.label);
+    return widget.secondary
+        ? OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label)
+        : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
+  }
+}
+
+class ErrorPanel extends StatelessWidget {
+  const ErrorPanel({super.key, required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 16,
+        children: [
+          Text(errorText(context.text, error), textAlign: TextAlign.center),
+          FilledButton(onPressed: onRetry, child: Text(context.text.retry)),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Loads one thing, and loads it again after every change in the app.
+class Loaded<T> extends ConsumerStatefulWidget {
+  const Loaded({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.scrolls = true,
+  });
+
+  final Future<T> Function() load;
+  final Widget Function(BuildContext context, T value) builder;
+
+  /// False when this is a part of a list that already refreshes.
+  final bool scrolls;
+
+  @override
+  ConsumerState<Loaded<T>> createState() => _LoadedState<T>();
+}
+
+class _LoadedState<T> extends ConsumerState<Loaded<T>> {
+  late Future<T> _future = widget.load();
+
+  Future<void> _reload() async {
+    setState(() => _future = widget.load());
+    try {
+      await _future;
+    } on ApiException {
+      // The FutureBuilder shows it.
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(dataVersionProvider, (_, _) => _reload());
+    return FutureBuilder(
+      future: _future,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return ErrorPanel(error: snapshot.error!, onRetry: _reload);
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final child = widget.builder(context, snapshot.data as T);
+        return widget.scrolls
+            ? RefreshIndicator(onRefresh: _reload, child: child)
+            : child;
+      },
+    );
+  }
+}
+
+/// An endless list of the pages of one API address.
+class PagedList<T> extends ConsumerStatefulWidget {
+  PagedList({
+    required this.path,
+    required this.parse,
+    required this.itemBuilder,
+    required this.emptyText,
+    this.query = const {},
+    this.header,
+  }) : super(key: ValueKey('$path $query'));
+
+  final String path;
+  final Map<String, Object?> query;
+  final T Function(Json) parse;
+  final Widget Function(BuildContext context, T item) itemBuilder;
+  final String emptyText;
+
+  /// Built from the whole answer of the first page.
+  final Widget Function(BuildContext context, Json page)? header;
+
+  @override
+  ConsumerState<PagedList<T>> createState() => _PagedListState<T>();
+}
+
+class _PagedListState<T> extends ConsumerState<PagedList<T>> {
+  static const _pageSize = 50;
+
+  List<T> _items = [];
+  Json? _firstPage;
+  int _total = 0;
+  Object? _error;
+  bool _loading = false;
+
+  /// Answers of an older load are ignored after a refresh.
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(fresh: true);
+  }
+
+  Future<void> _load({bool fresh = false}) async {
+    if (_loading && !fresh) return;
+    final generation = fresh ? ++_generation : _generation;
+    _loading = true;
+    _error = null;
+    try {
+      final page = await ref.read(apiProvider).get(widget.path, {
+        ...widget.query,
+        'limit': _pageSize,
+        'offset': fresh ? 0 : _items.length,
+      });
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        final items = [
+          for (final item in page['items'] as List) widget.parse(item as Json),
+        ];
+        _items = fresh ? items : [..._items, ...items];
+        // An empty page ends the list even if the count has changed meanwhile.
+        _total = items.isEmpty ? _items.length : page['total'] as int;
+        if (fresh) _firstPage = page;
+        _loading = false;
+      });
+    } on ApiException catch (error) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+      if (fresh && _firstPage != null) {
+        context.showMessage(errorText(context.text, error));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(dataVersionProvider, (_, _) => _load(fresh: true));
+    final firstPage = _firstPage;
+    if (firstPage == null) {
+      return _error == null
+          ? const Center(child: CircularProgressIndicator())
+          : ErrorPanel(
+              error: _error!,
+              onRetry: () => setState(() {
+                _load(fresh: true);
+              }),
+            );
+    }
+    final headers = [?widget.header?.call(context, firstPage)];
+    return RefreshIndicator(
+      onRefresh: () => _load(fresh: true),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 96),
+        itemCount: headers.length + _items.length + 1,
+        itemBuilder: (context, index) {
+          if (index < headers.length) return headers[index];
+          final position = index - headers.length;
+          if (position < _items.length) {
+            return widget.itemBuilder(context, _items[position]);
+          }
+          return _end(context);
+        },
+      ),
+    );
+  }
+
+  Widget _end(BuildContext context) {
+    if (_items.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(48),
+        child: Text(widget.emptyText, textAlign: TextAlign.center),
+      );
+    }
+    if (_items.length >= _total) return const SizedBox.shrink();
+    if (_error != null) {
+      return ErrorPanel(
+        error: _error!,
+        onRetry: () => setState(() {
+          _load();
+        }),
+      );
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
+    return const Padding(
+      padding: EdgeInsets.all(24),
+      child: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+/// Reports the text when typing pauses.
+class SearchField extends StatefulWidget {
+  const SearchField({super.key, required this.onSearch});
+
+  final ValueChanged<String> onSearch;
+
+  @override
+  State<SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<SearchField> {
+  int _typed = 0;
+
+  Future<void> _onChanged(String value) async {
+    final typed = ++_typed;
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (mounted && typed == _typed) widget.onSearch(value.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+    child: TextField(
+      onChanged: _onChanged,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: context.text.search,
+        prefixIcon: const Icon(Icons.search),
+      ),
+    ),
+  );
+}
+
+class ProductPhoto extends StatelessWidget {
+  const ProductPhoto({super.key, required this.path, this.size = 72});
+
+  final String? path;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final empty = ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Center(child: Icon(Icons.inventory_2_outlined)),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox.square(
+        dimension: size,
+        child: path == null
+            ? empty
+            : CachedNetworkImage(
+                imageUrl: mediaUrl(path!),
+                fit: BoxFit.cover,
+                placeholder: (_, _) => empty,
+                errorWidget: (_, _, _) => empty,
+              ),
+      ),
+    );
+  }
+}
+
+/// A label on the left and a value on the right.
+class ValueRow extends StatelessWidget {
+  const ValueRow(this.label, this.value, {super.key, this.strong = false});
+
+  final String label, value;
+  final bool strong;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final style = strong ? theme.titleLarge : theme.bodyLarge;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(
+        spacing: 16,
+        children: [
+          Expanded(child: Text(label, style: style)),
+          Text(value, style: style),
+        ],
+      ),
+    );
+  }
+}
+
+class StatusLabel extends StatelessWidget {
+  const StatusLabel(this.status, {super.key});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.text;
+    final (label, color) = switch (status) {
+      'pending' => (text.statusPending, Colors.orange.shade900),
+      'delivered' => (text.statusDelivered, Colors.green.shade800),
+      'cancelled' => (text.statusCancelled, Colors.grey.shade700),
+      'paid' => (text.billPaid, Colors.green.shade800),
+      'partly_paid' => (text.billPartlyPaid, Colors.orange.shade900),
+      _ => (text.billUnpaid, Colors.red.shade800),
+    };
+    return Text(
+      label,
+      style: TextStyle(color: color, fontWeight: FontWeight.w600),
+    );
+  }
+}
+
+class BalancePanel extends StatelessWidget {
+  const BalancePanel({super.key, required this.balance});
+
+  final int balance;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.all(12),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: ValueRow(
+        balance < 0 ? context.text.advance : context.text.debt,
+        formatMoney(balance.abs()),
+        strong: true,
+      ),
+    ),
+  );
+}
+
+String? Function(String?) requiredField(BuildContext context) =>
+    (value) =>
+        value == null || value.trim().isEmpty ? context.text.required : null;
+
+String? Function(String?) moneyField(
+  BuildContext context, {
+  bool optional = false,
+}) =>
+    (value) =>
+        (optional && (value ?? '').trim().isEmpty) ||
+            parseTypedMoney(value ?? '') != null
+        ? null
+        : context.text.errorBadAmount;

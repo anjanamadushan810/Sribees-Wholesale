@@ -31,14 +31,19 @@ jobs:
         run: |
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Get packages
-        run: flutter pub get
       - name: Format
         run: dart format --output=none --set-exit-if-changed lib test
+      - name: Get packages
+        run: flutter pub get
       - name: Analyze
-        run: flutter analyze
+        run: |
+          flutter analyze | tee analyze.txt || {
+            # Readable on the public run page as annotations.
+            grep -E " • .+:[0-9]+:[0-9]+ • " analyze.txt | head -9 | sed "s/^ */::error::/"
+            exit 1
+          }
       - name: Test
-        run: flutter test
+        run: flutter test --reporter github
 
   # Started by hand: Actions > Mobile > Run workflow.
   apk:
