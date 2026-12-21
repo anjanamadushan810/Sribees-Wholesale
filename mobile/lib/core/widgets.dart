@@ -8,6 +8,11 @@ import '../l10n/app_localizations.dart';
 import 'api.dart';
 import 'format.dart';
 import 'models.dart';
+import 'theme.dart';
+import 'ui.dart';
+
+export 'theme.dart';
+export 'ui.dart';
 
 extension AppTextContext on BuildContext {
   AppText get text => AppText.of(this);
@@ -50,24 +55,48 @@ String errorText(AppText text, Object error) => switch (error) {
 Future<bool> confirm(BuildContext context, String question) async {
   final answer = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      content: Text(question, style: Theme.of(context).textTheme.titleMedium),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.text.cancel),
+    builder: (context) => Dialog(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.help_outline, size: 44, color: AppColors.brand),
+            const SizedBox(height: 14),
+            Text(
+              question,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 22),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(context.text.cancel),
+                  ),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(context.text.yes),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(context.text.yes),
-        ),
-      ],
+      ),
     ),
   );
   return answer ?? false;
 }
 
-/// A button that waits for its work, cannot be pressed twice and shows errors.
+/// A button that waits for its work, cannot be pressed twice and shows errors
+/// just above itself, where they are seen even inside a bottom sheet.
 class ActionButton extends StatefulWidget {
   const ActionButton({
     super.key,
@@ -88,13 +117,17 @@ class ActionButton extends StatefulWidget {
 
 class _ActionButtonState extends State<ActionButton> {
   bool _busy = false;
+  Object? _error;
 
   Future<void> _run() async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await widget.onPressed!();
     } on ApiException catch (error) {
-      if (mounted) context.showMessage(errorText(context.text, error));
+      if (mounted) setState(() => _error = error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -103,19 +136,66 @@ class _ActionButtonState extends State<ActionButton> {
   @override
   Widget build(BuildContext context) {
     final onPressed = _busy || widget.onPressed == null ? null : _run;
-    final icon = _busy
-        ? const SizedBox.square(
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      spacing: 10,
+      children: [
+        if (_busy)
+          const SizedBox.square(
             dimension: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
           )
-        : widget.icon == null
-        ? null
-        : Icon(widget.icon);
-    final label = Text(widget.label);
-    return widget.secondary
-        ? OutlinedButton.icon(onPressed: onPressed, icon: icon, label: label)
-        : FilledButton.icon(onPressed: onPressed, icon: icon, label: label);
+        else if (widget.icon != null)
+          Icon(widget.icon, size: 22),
+        Flexible(child: Text(widget.label, textAlign: TextAlign.center)),
+      ],
+    );
+    final button = widget.secondary
+        ? OutlinedButton(onPressed: onPressed, child: content)
+        : FilledButton(onPressed: onPressed, child: content);
+    final error = _error;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (error != null) ErrorNote(errorText(context.text, error)),
+        button,
+      ],
+    );
   }
+}
+
+class ErrorNote extends StatelessWidget {
+  const ErrorNote(this.message, {super.key});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.errorSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        spacing: 10,
+        children: [
+          const Icon(Icons.error_outline, color: AppColors.error),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: AppColors.error),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class ErrorPanel extends StatelessWidget {
@@ -126,15 +206,14 @@ class ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 16,
-        children: [
-          Text(errorText(context.text, error), textAlign: TextAlign.center),
-          FilledButton(onPressed: onRetry, child: Text(context.text.retry)),
-        ],
+    child: SingleChildScrollView(
+      child: EmptyState(
+        icon: Icons.cloud_off_outlined,
+        title: errorText(context.text, error),
+        action: FilledButton(
+          onPressed: onRetry,
+          child: Text(context.text.retry),
+        ),
       ),
     ),
   );
@@ -201,6 +280,7 @@ class PagedList<T> extends ConsumerStatefulWidget {
     required this.parse,
     required this.itemBuilder,
     required this.emptyText,
+    required this.emptyIcon,
     this.query = const {},
     this.header,
   }) : super(key: ValueKey('$path $query'));
@@ -210,6 +290,7 @@ class PagedList<T> extends ConsumerStatefulWidget {
   final T Function(Json) parse;
   final Widget Function(BuildContext context, T item) itemBuilder;
   final String emptyText;
+  final IconData emptyIcon;
 
   /// Built from the whole answer of the first page.
   final Widget Function(BuildContext context, Json page)? header;
@@ -289,7 +370,7 @@ class _PagedListState<T> extends ConsumerState<PagedList<T>> {
       onRefresh: () => _load(fresh: true),
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(top: 12, bottom: 96),
         itemCount: headers.length + _items.length + 1,
         itemBuilder: (context, index) {
           if (index < headers.length) return headers[index];
@@ -305,10 +386,7 @@ class _PagedListState<T> extends ConsumerState<PagedList<T>> {
 
   Widget _end(BuildContext context) {
     if (_items.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(48),
-        child: Text(widget.emptyText, textAlign: TextAlign.center),
-      );
+      return EmptyState(icon: widget.emptyIcon, title: widget.emptyText);
     }
     if (_items.length >= _total) return const SizedBox.shrink();
     if (_error != null) {
@@ -331,16 +409,24 @@ class _PagedListState<T> extends ConsumerState<PagedList<T>> {
 
 /// Reports the text when typing pauses.
 class SearchField extends StatefulWidget {
-  const SearchField({super.key, required this.onSearch});
+  const SearchField({super.key, required this.onSearch, required this.hint});
 
   final ValueChanged<String> onSearch;
+  final String hint;
 
   @override
   State<SearchField> createState() => _SearchFieldState();
 }
 
 class _SearchFieldState extends State<SearchField> {
+  final _input = TextEditingController();
   int _typed = 0;
+
+  @override
+  void dispose() {
+    _input.dispose();
+    super.dispose();
+  }
 
   Future<void> _onChanged(String value) async {
     final typed = ++_typed;
@@ -349,14 +435,38 @@ class _SearchFieldState extends State<SearchField> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-    child: TextField(
-      onChanged: _onChanged,
-      textInputAction: TextInputAction.search,
-      decoration: InputDecoration(
-        hintText: context.text.search,
-        prefixIcon: const Icon(Icons.search),
+  Widget build(BuildContext context) => ColoredBox(
+    color: Colors.white,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: TextField(
+        controller: _input,
+        onChanged: _onChanged,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          fillColor: AppColors.page,
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: AppColors.line),
+          ),
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: ValueListenableBuilder(
+            valueListenable: _input,
+            builder: (context, value, _) => value.text.isEmpty
+                ? const SizedBox.shrink()
+                : IconButton(
+                    tooltip: context.text.clear,
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      _input.clear();
+                      _typed++;
+                      widget.onSearch('');
+                    },
+                  ),
+          ),
+        ),
       ),
     ),
   );
@@ -371,11 +481,17 @@ class ProductPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final empty = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Center(child: Icon(Icons.inventory_2_outlined)),
+      color: AppColors.neutralSoft,
+      child: Center(
+        child: Icon(
+          Icons.inventory_2_outlined,
+          size: size * 0.4,
+          color: const Color(0xFFA79DA2),
+        ),
+      ),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(12),
       child: SizedBox.square(
         dimension: size,
         child: path == null
@@ -410,14 +526,26 @@ class ValueRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
-    final style = strong ? theme.titleLarge : theme.bodyLarge;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         spacing: 16,
         children: [
-          Expanded(child: Text(label, style: style)),
-          Text(value, style: style),
+          Expanded(
+            child: Text(
+              label,
+              style: strong
+                  ? theme.titleMedium
+                  : theme.bodyLarge?.copyWith(color: AppColors.muted),
+            ),
+          ),
+          Flexible(
+            flex: 2,
+            child: FitText(
+              value,
+              style: strong ? theme.titleLarge : theme.titleMedium,
+            ),
+          ),
         ],
       ),
     );
@@ -432,38 +560,64 @@ class StatusLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    final (label, color) = switch (status) {
-      'pending' => (text.statusPending, Colors.orange.shade900),
-      'delivered' => (text.statusDelivered, Colors.green.shade800),
-      'cancelled' => (text.statusCancelled, Colors.grey.shade700),
-      'paid' => (text.billPaid, Colors.green.shade800),
-      'partly_paid' => (text.billPartlyPaid, Colors.orange.shade900),
-      _ => (text.billUnpaid, Colors.red.shade800),
+    return switch (status) {
+      'pending' => Pill.waiting(text.statusPending),
+      'delivered' => Pill.good(text.statusDelivered),
+      'cancelled' => Pill(text.statusCancelled),
+      'paid' => Pill.good(text.billPaid),
+      'partly_paid' => Pill.waiting(text.billPartlyPaid),
+      _ => Pill(
+        text.billUnpaid,
+        color: AppColors.error,
+        background: AppColors.errorSoft,
+      ),
     };
-    return Text(
-      label,
-      style: TextStyle(color: color, fontWeight: FontWeight.w600),
-    );
   }
 }
 
+/// The one number that matters on an account page.
 class BalancePanel extends StatelessWidget {
-  const BalancePanel({super.key, required this.balance});
+  const BalancePanel({super.key, required this.balance, this.action});
 
   final int balance;
+  final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.all(12),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: ValueRow(
-        balance < 0 ? context.text.advance : context.text.debt,
-        formatMoney(balance.abs()),
-        strong: true,
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    final text = context.text;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: balance > 0 ? AppColors.brand : AppColors.good,
+        borderRadius: BorderRadius.circular(20),
       ),
-    ),
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            balance < 0
+                ? text.advance
+                : balance == 0
+                ? text.noDebt
+                : text.debt,
+            style: theme.titleMedium?.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: 4),
+          FitText(
+            formatMoney(balance.abs()),
+            alignment: Alignment.centerLeft,
+            style: theme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontSize: 34,
+            ),
+          ),
+          if (action != null) ...[const SizedBox(height: 16), action!],
+        ],
+      ),
+    );
+  }
 }
 
 String? Function(String?) requiredField(BuildContext context) =>

@@ -129,6 +129,7 @@ void main() {
     await tap(tester, find.text('Yes'));
     expect(find.text('To deliver'), findsNWidgets(2));
     await tap(tester, find.text('Account'));
+    await tap(tester, find.byIcon(Icons.settings_outlined));
     await tap(tester, find.text('Log out'));
     await tap(tester, find.text('Yes'));
 

@@ -129,10 +129,17 @@ Future<MemorySessionStore> startApp(
   Json? loggedIn,
   String? language = 'en',
   bool demo = false,
+  Size size = const Size(411, 914),
+  double textScale = 1,
 }) async {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 2.625;
+  tester.view.devicePixelRatio = 2;
+  tester.view.physicalSize = size * 2;
+  // The clock above the app and the system buttons below it.
+  tester.view.padding = const FakeViewPadding(top: 48, bottom: 32);
+  tester.view.viewPadding = const FakeViewPadding(top: 48, bottom: 32);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
   SharedPreferences.setMockInitialValues({'language': ?language});
   final preferences = await SharedPreferences.getInstance();
   final store = MemorySessionStore(

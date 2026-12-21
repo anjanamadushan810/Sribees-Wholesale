@@ -10,14 +10,18 @@ class AccountList extends StatelessWidget {
   const AccountList({
     super.key,
     required this.path,
-    this.below,
+    this.above,
+    this.balanceAction,
     this.onPaymentTap,
   });
 
   final String path;
 
-  /// Shown between the balance and the list.
-  final Widget? below;
+  /// Shown before the balance.
+  final Widget? above;
+
+  /// A button inside the balance box.
+  final Widget? balanceAction;
   final void Function(AccountEntry payment)? onPaymentTap;
 
   @override
@@ -25,11 +29,15 @@ class AccountList extends StatelessWidget {
     path: path,
     parse: AccountEntry.fromJson,
     emptyText: context.text.noEntries,
+    emptyIcon: Icons.receipt_long_outlined,
     header: (context, page) => Column(
       children: [
-        BalancePanel(balance: parseMoney(page['balance'] as String)),
-        ?below,
-        const Divider(),
+        ?above,
+        BalancePanel(
+          balance: parseMoney(page['balance'] as String),
+          action: balanceAction,
+        ),
+        SectionTitle(context.text.history),
       ],
     ),
     itemBuilder: _entry,
@@ -42,29 +50,58 @@ class AccountList extends StatelessWidget {
         : entry.isOldDebt
         ? text.oldDebt
         : entry.billNumber;
-    final details = [
-      formatDate(entry.at),
-      if (entry.note.isNotEmpty) entry.note,
-      if (entry.isVoided) text.voided(entry.voidReason),
-    ];
-    return ListTile(
-      leading: Icon(
-        entry.isBill ? Icons.receipt_long : Icons.payments_outlined,
-        color: entry.isBill ? null : Colors.green.shade800,
+    final theme = Theme.of(context).textTheme;
+    final onTap = entry.isBill
+        ? () => context.open<void>(BillScreen(billId: entry.id))
+        : onPaymentTap == null || entry.isVoided
+        ? null
+        : () => onPaymentTap!(entry);
+    return AppCard(
+      onTap: onTap,
+      child: Row(
+        spacing: 12,
+        children: [
+          if (entry.isBill)
+            const IconTile(
+              Icons.receipt_long_outlined,
+              color: AppColors.muted,
+              background: AppColors.neutralSoft,
+            )
+          else
+            const IconTile(
+              Icons.payments_outlined,
+              color: AppColors.good,
+              background: AppColors.goodSoft,
+            ),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: theme.titleMedium),
+                Text(formatDate(entry.at), style: theme.bodySmall),
+                if (entry.note.isNotEmpty)
+                  Text(entry.note, style: theme.bodySmall),
+                if (entry.isVoided)
+                  Text(
+                    text.voided(entry.voidReason),
+                    style: theme.bodySmall?.copyWith(color: AppColors.error),
+                  ),
+              ],
+            ),
+          ),
+          Flexible(
+            flex: 2,
+            child: FitText(
+              '${entry.isBill ? '+' : '−'} ${formatMoney(entry.amount)}',
+              style: theme.titleMedium?.copyWith(
+                color: entry.isBill || entry.isVoided ? null : AppColors.good,
+                decoration: entry.isVoided ? TextDecoration.lineThrough : null,
+              ),
+            ),
+          ),
+        ],
       ),
-      title: Text(title),
-      subtitle: Text(details.join('\n')),
-      trailing: Text(
-        '${entry.isBill ? '+' : '−'} ${formatMoney(entry.amount)}',
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          decoration: entry.isVoided ? TextDecoration.lineThrough : null,
-        ),
-      ),
-      onTap: entry.isBill
-          ? () => context.open<void>(BillScreen(billId: entry.id))
-          : onPaymentTap == null || entry.isVoided
-          ? null
-          : () => onPaymentTap!(entry),
     );
   }
 }

@@ -13,20 +13,39 @@ class SettingsSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = context.text;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          leading: const Icon(Icons.language),
-          title: Text(text.language),
-          trailing: const LanguagePicker(),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  const IconTile(Icons.language),
+                  Expanded(
+                    child: Text(
+                      text.language,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+              const LanguagePicker(),
+            ],
+          ),
         ),
-        ListTile(
-          leading: const Icon(Icons.lock_outline),
-          title: Text(text.changePassword),
+        _row(
+          context,
+          icon: Icons.lock_outline,
+          title: text.changePassword,
           onTap: () => context.open<void>(const ChangePasswordScreen()),
         ),
-        ListTile(
-          leading: const Icon(Icons.logout),
-          title: Text(text.logout),
+        _row(
+          context,
+          icon: Icons.logout,
+          title: text.logout,
           onTap: () async {
             if (await confirm(context, text.logoutConfirm)) {
               await ref.read(sessionProvider.notifier).logout();
@@ -36,6 +55,38 @@ class SettingsSection extends ConsumerWidget {
       ],
     );
   }
+
+  Widget _row(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) => AppCard(
+    onTap: onTap,
+    child: Row(
+      spacing: 12,
+      children: [
+        IconTile(icon),
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        ),
+        const Icon(Icons.chevron_right, color: AppColors.muted),
+      ],
+    ),
+  );
+}
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.text.settings)),
+    body: const SingleChildScrollView(
+      padding: EdgeInsets.symmetric(vertical: 16),
+      child: SettingsSection(),
+    ),
+  );
 }
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
@@ -73,28 +124,22 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    return Scaffold(
-      appBar: AppBar(title: Text(text.changePassword)),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            PasswordField(controller: _current, label: text.currentPassword),
-            const SizedBox(height: 16),
-            PasswordField(controller: _next, label: text.newPassword),
-            const SizedBox(height: 16),
-            PasswordField(
-              controller: _again,
-              label: text.newPasswordAgain,
-              validator: (value) =>
-                  value == _next.text ? null : text.passwordsDiffer,
-            ),
-            const SizedBox(height: 24),
-            ActionButton(label: text.save, onPressed: _save),
-          ],
+    return FormPage(
+      title: text.changePassword,
+      formKey: _form,
+      bottom: ActionButton(label: text.save, onPressed: _save),
+      children: [
+        PasswordField(controller: _current, label: text.currentPassword),
+        const SizedBox(height: 16),
+        PasswordField(controller: _next, label: text.newPassword),
+        const SizedBox(height: 16),
+        PasswordField(
+          controller: _again,
+          label: text.newPasswordAgain,
+          validator: (value) =>
+              value == _next.text ? null : text.passwordsDiffer,
         ),
-      ),
+      ],
     );
   }
 }

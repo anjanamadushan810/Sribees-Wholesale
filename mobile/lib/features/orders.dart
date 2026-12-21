@@ -21,25 +21,119 @@ class OrderList extends StatelessWidget {
     query: {'status': status, 'shop_id': shopId},
     parse: Order.fromJson,
     emptyText: context.text.noOrders,
-    itemBuilder: (context, order) => ListTile(
-      title: Text(showShop ? order.shopName : order.number),
-      subtitle: Text(
-        [if (showShop) order.number, formatDate(order.createdAt)].join('  '),
-      ),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            formatMoney(order.total),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          StatusLabel(order.status),
-        ],
-      ),
+    emptyIcon: Icons.receipt_long_outlined,
+    itemBuilder: (context, order) => RecordCard(
+      title: showShop ? order.shopName : order.number,
+      details: [if (showShop) order.number, formatDate(order.createdAt)],
+      amount: order.total,
+      status: order.status,
       onTap: () => context.open<void>(OrderScreen(orderId: order.id)),
     ),
   );
+}
+
+/// One order or bill in a list.
+class RecordCard extends StatelessWidget {
+  const RecordCard({
+    super.key,
+    required this.title,
+    required this.details,
+    required this.amount,
+    required this.status,
+    required this.onTap,
+  });
+
+  final String title, status;
+  final List<String> details;
+  final int amount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return AppCard(
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.titleMedium),
+                    Text(details.join('  •  '), style: theme.bodySmall),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: AppColors.muted),
+            ],
+          ),
+          Row(
+            spacing: 12,
+            children: [
+              StatusLabel(status),
+              Expanded(
+                child: FitText(formatMoney(amount), style: theme.titleLarge),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The top of an order or a bill: which one, whose, when, and its status.
+class RecordHeader extends StatelessWidget {
+  const RecordHeader({
+    super.key,
+    required this.title,
+    required this.shopName,
+    required this.status,
+    required this.rows,
+  });
+
+  final String title, shopName, status;
+  final List<Widget> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.headlineSmall),
+                    Text(
+                      shopName,
+                      style: theme.bodyLarge?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
+                ),
+              ),
+              StatusLabel(status),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(),
+          const SizedBox(height: 6),
+          ...rows,
+        ],
+      ),
+    );
+  }
 }
 
 class ItemRows extends StatelessWidget {
@@ -48,25 +142,63 @@ class ItemRows extends StatelessWidget {
   final List<OrderItem> items;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final item in items)
-        ListTile(
-          title: Text('${item.name} ${item.sizeText}'),
-          subtitle: Text(
-            [
-              '${item.delivered ?? item.ordered} × ${formatMoney(item.unitPrice)}',
-              if (item.delivered != null && item.delivered != item.ordered)
-                context.text.orderedAndGiven(
-                  '${item.ordered}',
-                  '${item.delivered}',
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, item) in items.indexed) ...[
+          if (index > 0) const Divider(),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${item.name} ${item.sizeText}',
+                        style: theme.titleMedium,
+                      ),
+                      Text(
+                        '${item.delivered ?? item.ordered} × '
+                        '${formatMoney(item.unitPrice)}',
+                        style: theme.bodyMedium?.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                      if (item.delivered != null &&
+                          item.delivered != item.ordered)
+                        Text(
+                          context.text.orderedAndGiven(
+                            '${item.ordered}',
+                            '${item.delivered}',
+                          ),
+                          style: theme.titleSmall?.copyWith(
+                            color: AppColors.waiting,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-            ].join('\n'),
+                Flexible(
+                  flex: 2,
+                  child: FitText(
+                    formatMoney(item.total),
+                    style: theme.titleMedium,
+                  ),
+                ),
+              ],
+            ),
           ),
-          trailing: Text(formatMoney(item.total)),
-        ),
-    ],
-  );
+        ],
+      ],
+    );
+  }
 }
 
 class OrderScreen extends ConsumerWidget {
@@ -78,7 +210,7 @@ class OrderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.text.orders)),
+      appBar: AppBar(title: Text(context.text.orderTitle)),
       body: Loaded(
         load: () async => Order.fromJson(await api.get('/orders/$orderId')),
         builder: (context, order) => _details(context, ref, order),
@@ -89,61 +221,96 @@ class OrderScreen extends ConsumerWidget {
   Widget _details(BuildContext context, WidgetRef ref, Order order) {
     final text = context.text;
     final isAdmin = ref.watch(sessionProvider).value?.isAdmin ?? false;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return Column(
       children: [
-        ListTile(
-          title: Text(order.number),
-          subtitle: Text(order.shopName),
-          trailing: StatusLabel(order.status),
-        ),
-        ValueRow(text.orderedAt, formatDate(order.createdAt)),
-        if (order.deliveredAt != null)
-          ValueRow(text.deliveredAt, formatDate(order.deliveredAt!)),
-        if (order.cancelledAt != null)
-          ValueRow(text.cancelledAt, formatDate(order.cancelledAt!)),
-        if (order.note.isNotEmpty)
-          ListTile(title: Text(text.note), subtitle: Text(order.note)),
-        const Divider(),
-        ItemRows(items: order.items),
-        const Divider(),
-        ValueRow(text.total, formatMoney(order.total), strong: true),
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
+        Expanded(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             children: [
-              if (order.billId != null)
-                OutlinedButton(
-                  onPressed: () =>
-                      context.open<void>(BillScreen(billId: order.billId!)),
-                  child: Text(text.viewBill),
+              RecordHeader(
+                title: order.number,
+                shopName: order.shopName,
+                status: order.status,
+                rows: [
+                  ValueRow(text.orderedAt, formatDate(order.createdAt)),
+                  if (order.deliveredAt != null)
+                    ValueRow(text.deliveredAt, formatDate(order.deliveredAt!)),
+                  if (order.cancelledAt != null)
+                    ValueRow(text.cancelledAt, formatDate(order.cancelledAt!)),
+                ],
+              ),
+              if (order.note.isNotEmpty)
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        text.note,
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(order.note),
+                    ],
+                  ),
                 ),
-              if (isAdmin && order.status == 'pending') ...[
-                FilledButton.icon(
-                  onPressed: () =>
-                      context.open<void>(DeliverScreen(order: order)),
-                  icon: const Icon(Icons.local_shipping_outlined),
-                  label: Text(text.deliver),
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                child: Column(
+                  children: [
+                    ItemRows(items: order.items),
+                    const Divider(),
+                    const SizedBox(height: 6),
+                    ValueRow(
+                      text.total,
+                      formatMoney(order.total),
+                      strong: true,
+                    ),
+                  ],
                 ),
-                ActionButton(
-                  label: text.cancelOrder,
-                  secondary: true,
-                  onPressed: () async {
-                    if (!await confirm(context, text.cancelOrderConfirm)) {
-                      return;
-                    }
-                    await ref
-                        .read(apiProvider)
-                        .post('/orders/${order.id}/cancel');
-                    ref.read(dataVersionProvider.notifier).changed();
-                  },
+              ),
+              if (isAdmin && order.status == 'pending')
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: ActionButton(
+                    label: text.cancelOrder,
+                    icon: Icons.block,
+                    secondary: true,
+                    onPressed: () async {
+                      if (!await confirm(context, text.cancelOrderConfirm)) {
+                        return;
+                      }
+                      await ref
+                          .read(apiProvider)
+                          .post('/orders/${order.id}/cancel');
+                      ref.read(dataVersionProvider.notifier).changed();
+                    },
+                  ),
                 ),
-              ],
             ],
           ),
         ),
+        if (order.billId != null)
+          BottomBar(
+            child: SizedBox(
+              width: double.infinity,
+              child: OutlinedButton(
+                onPressed: () =>
+                    context.open<void>(BillScreen(billId: order.billId!)),
+                child: Text(text.viewBill),
+              ),
+            ),
+          ),
+        if (isAdmin && order.status == 'pending')
+          BottomBar(
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () =>
+                    context.open<void>(DeliverScreen(order: order)),
+                child: Text(text.deliver),
+              ),
+            ),
+          ),
       ],
     );
   }

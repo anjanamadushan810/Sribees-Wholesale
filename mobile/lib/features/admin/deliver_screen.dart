@@ -5,6 +5,7 @@ import '../../core/api.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/widgets.dart';
+import '../quantity_dialog.dart';
 
 /// The admin enters what was really given and the money taken.
 class DeliverScreen extends ConsumerStatefulWidget {
@@ -67,66 +68,112 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    return Scaffold(
-      appBar: AppBar(title: Text(text.deliverTitle)),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          children: [
-            ListTile(
-              title: Text(widget.order.shopName),
-              subtitle: Text(widget.order.number),
-            ),
-            for (final item in widget.order.items) _item(context, item),
-            const Divider(),
-            ValueRow(text.total, formatMoney(_total), strong: true),
+    final theme = Theme.of(context).textTheme;
+    return FormPage(
+      title: text.deliverTitle,
+      formKey: _form,
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      bottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ValueRow(text.total, formatMoney(_total), strong: true),
+          const SizedBox(height: 6),
+          // The money must be answered on purpose, so there is no default.
+          if (_payment == null)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                text.choosePayment,
+                style: theme.titleSmall?.copyWith(color: AppColors.waiting),
+              ),
+            ),
+          ActionButton(
+            label: text.deliver,
+            onPressed: _payment == null ? null : _save,
+          ),
+        ],
+      ),
+      children: [
+        AppCard(
+          child: Row(
+            spacing: 12,
+            children: [
+              IconTile.name(widget.order.shopName),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(widget.order.shopName, style: theme.titleMedium),
+                    Text(widget.order.number, style: theme.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SectionTitle(text.checkQuantities),
+        for (final item in widget.order.items) _item(context, item),
+        SectionTitle(text.wasMoneyTaken),
+        _choice(
+          'full',
+          Icons.check_circle_outline,
+          text.paidFull,
+          text.paidFullHint,
+        ),
+        _choice(
+          'partial',
+          Icons.pie_chart_outline,
+          text.paidPartial,
+          text.paidPartialHint,
+        ),
+        if (_payment == 'partial')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+            child: TextFormField(
+              controller: _amount,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              validator: moneyField(context),
+              decoration: InputDecoration(
+                labelText: text.amount,
+                prefixText: 'Rs. ',
+              ),
+            ),
+          ),
+        _choice('none', Icons.schedule, text.paidNone, text.paidNoneHint),
+      ],
+    );
+  }
+
+  Widget _choice(String value, IconData icon, String title, String hint) {
+    final theme = Theme.of(context).textTheme;
+    final selected = _payment == value;
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      child: AppCard(
+        selected: selected,
+        onTap: () => setState(() => _payment = value),
+        child: Row(
+          spacing: 12,
+          children: [
+            Icon(icon, color: selected ? AppColors.brand : AppColors.muted),
+            Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    text.moneyTaken,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  RadioGroup<String>(
-                    groupValue: _payment,
-                    onChanged: (value) => setState(() => _payment = value),
-                    child: Column(
-                      children: [
-                        RadioListTile(
-                          value: 'full',
-                          title: Text(text.paidFull),
-                        ),
-                        RadioListTile(
-                          value: 'partial',
-                          title: Text(text.paidPartial),
-                        ),
-                        RadioListTile(
-                          value: 'none',
-                          title: Text(text.paidNone),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_payment == 'partial')
-                    TextFormField(
-                      controller: _amount,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      validator: moneyField(context),
-                      decoration: InputDecoration(labelText: text.amount),
-                    ),
-                  // The money must be answered on purpose, so there is no default.
-                  ActionButton(
-                    label: text.deliver,
-                    onPressed: _payment == null ? null : _save,
-                  ),
+                  Text(title, style: theme.titleMedium),
+                  Text(hint, style: theme.bodySmall),
                 ],
               ),
+            ),
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              color: selected ? AppColors.brand : AppColors.muted,
             ),
           ],
         ),
@@ -135,44 +182,58 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
   }
 
   Widget _item(BuildContext context, OrderItem item) {
+    final text = context.text;
+    final theme = Theme.of(context).textTheme;
     final given = _given[item.id]!;
     final rest = item.ordered - given;
     void set(int value) => setState(() => _given[item.id] = value);
-    return Column(
-      children: [
-        ListTile(
-          title: Text('${item.name} ${item.sizeText}'),
-          subtitle: Text(
-            '${formatMoney(item.unitPrice)}  •  '
-            '${context.text.orderedAndGiven('${item.ordered}', '$given')}',
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 8,
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('${item.name} ${item.sizeText}', style: theme.titleMedium),
+          Text(formatMoney(item.unitPrice), style: theme.bodySmall),
+          const SizedBox(height: 8),
+          Row(
+            spacing: 10,
             children: [
-              IconButton.filledTonal(
-                onPressed: given > 0 ? () => set(given - 1) : null,
-                icon: const Icon(Icons.remove),
+              Expanded(
+                child: Text(
+                  text.orderedAndGiven('${item.ordered}', '$given'),
+                  style: theme.titleSmall?.copyWith(
+                    color: rest > 0 ? AppColors.waiting : AppColors.good,
+                  ),
+                ),
               ),
-              Text('$given', style: Theme.of(context).textTheme.titleLarge),
-              IconButton.filledTonal(
-                onPressed: rest > 0 ? () => set(given + 1) : null,
-                icon: const Icon(Icons.add),
+              QuantityStepper(
+                value: given,
+                onLess: given > 0 ? () => set(given - 1) : null,
+                onMore: rest > 0 ? () => set(given + 1) : null,
+                onTapValue: () async {
+                  final typed = await showDialog<int>(
+                    context: context,
+                    builder: (_) =>
+                        QuantityDialog(qty: given, most: item.ordered),
+                  );
+                  if (typed != null && mounted) set(typed);
+                },
               ),
             ],
           ),
-        ),
-        if (rest > 0)
-          CheckboxListTile(
-            value: _restInStock.contains(item.id),
-            onChanged: (checked) => setState(
-              () => checked!
-                  ? _restInStock.add(item.id)
-                  : _restInStock.remove(item.id),
+          if (rest > 0)
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _restInStock.contains(item.id),
+              onChanged: (checked) => setState(
+                () => checked!
+                    ? _restInStock.add(item.id)
+                    : _restInStock.remove(item.id),
+              ),
+              title: Text(text.restInStock('$rest')),
             ),
-            title: Text(context.text.restInStock('$rest')),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

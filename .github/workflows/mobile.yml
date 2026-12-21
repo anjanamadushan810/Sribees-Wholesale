@@ -63,6 +63,44 @@ jobs:
         if: failure()
         run: python3 ../.github/annotate_flutter.py ${{ matrix.what }} output.txt
 
+  # Pictures of every page, kept on the branch "screenshots" (demo data only).
+  screenshots:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      contains(github.event.head_commit.message, '[screens]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Flutter
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Get packages
+        run: flutter pub get
+      - name: Take the pictures
+        env:
+          SCREENSHOTS: ${{ runner.temp }}/screens
+        run: flutter test test/pages_test.dart
+      - name: Save them, also when a page does not fit
+        if: ${{ !cancelled() }}
+        working-directory: ${{ runner.temp }}/screens
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init --quiet
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit --quiet -m "Pictures of $GITHUB_SHA"
+          git push --quiet --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" HEAD:screenshots
+
   # Started by hand (Actions > Mobile > Run workflow), or by a push whose last
   # commit message contains [apk], which builds the demo.
   apk:

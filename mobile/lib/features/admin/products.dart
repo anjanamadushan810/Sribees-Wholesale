@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -21,33 +22,76 @@ class _AdminProductsState extends State<AdminProducts> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      SearchField(onSearch: (value) => setState(() => _search = value)),
+      SearchField(
+        hint: context.text.searchProducts,
+        onSearch: (value) => setState(() => _search = value),
+      ),
       Expanded(
         child: PagedList(
           path: '/products',
           query: {'search': _search, 'include_inactive': true},
           parse: Product.fromJson,
           emptyText: context.text.noProducts,
-          itemBuilder: (context, product) => ListTile(
-            leading: ProductPhoto(path: product.photoUrl, size: 56),
-            title: Text('${product.name} ${product.sizeText}'),
-            subtitle: Text(
-              [
-                '${formatMoney(product.shopPrice)}  •  '
-                    '${context.text.sellAt(formatMoney(product.mrp))}',
-                if (!product.isActive) context.text.hidden,
-              ].join('\n'),
-            ),
-            trailing: Text(
-              '${product.stock}',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            onTap: () => context.open<void>(ProductForm(product: product)),
-          ),
+          emptyIcon: Icons.inventory_2_outlined,
+          itemBuilder: (context, product) => _ProductCard(product: product),
         ),
       ),
     ],
   );
+}
+
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.text;
+    final theme = Theme.of(context).textTheme;
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () => context.open<void>(ProductForm(product: product)),
+      child: Row(
+        spacing: 12,
+        children: [
+          ProductPhoto(path: product.photoUrl),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${product.name} ${product.sizeText}',
+                  style: theme.titleMedium,
+                ),
+                Text(
+                  formatMoney(product.shopPrice),
+                  style: theme.titleMedium?.copyWith(color: AppColors.brand),
+                ),
+                Text(
+                  text.sellAt(formatMoney(product.mrp)),
+                  style: theme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    if (product.stock == 0)
+                      Pill.waiting(text.outOfStock)
+                    else
+                      Pill.good(text.inStock('${product.stock}')),
+                    if (!product.isActive) Pill(text.hidden),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: AppColors.muted),
+        ],
+      ),
+    );
+  }
 }
 
 class ProductForm extends ConsumerStatefulWidget {
@@ -81,7 +125,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   final _stock = TextEditingController(text: '0');
   late String _unit = _product?.sizeUnit ?? 'g';
   late bool _isActive = _product?.isActive ?? true;
-  XFile? _photo;
+  Uint8List? _photo;
 
   @override
   void dispose() {
@@ -92,13 +136,19 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   }
 
   Future<void> _pick(ImageSource source) async {
-    final photo = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 85,
-    );
-    if (photo != null && mounted) setState(() => _photo = photo);
+    try {
+      final photo = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        imageQuality: 85,
+      );
+      final bytes = await photo?.readAsBytes();
+      if (bytes != null && mounted) setState(() => _photo = bytes);
+    } on PlatformException {
+      // The phone did not allow the camera or the gallery.
+      if (mounted) context.showMessage(context.text.errorCamera);
+    }
   }
 
   Future<void> _save() async {
@@ -130,10 +180,7 @@ class _ProductFormState extends ConsumerState<ProductForm> {
       await api.put(
         '/products/${saved.id}/photo',
         FormData.fromMap({
-          'file': MultipartFile.fromBytes(
-            await photo.readAsBytes(),
-            filename: 'photo.jpg',
-          ),
+          'file': MultipartFile.fromBytes(photo, filename: 'photo.jpg'),
         }),
       );
       ref.read(dataVersionProvider.notifier).changed();
@@ -167,117 +214,155 @@ class _ProductFormState extends ConsumerState<ProductForm> {
     final text = context.text;
     final product = _product;
     const decimal = TextInputType.numberWithOptions(decimal: true);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(product == null ? text.newProduct : text.editProduct),
-      ),
-      body: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+    return FormPage(
+      title: product == null ? text.newProduct : text.editProduct,
+      formKey: _form,
+      bottom: ActionButton(label: text.save, onPressed: _save),
+      children: [
+        if (product != null)
+          FormSection(
+            title: text.stock,
             children: [
-              Row(
-                spacing: 12,
-                children: [
-                  if (_photo == null)
-                    ProductPhoto(path: product?.photoUrl, size: 96)
-                  else
-                    const SizedBox.square(
-                      dimension: 96,
-                      child: Icon(Icons.check_circle, size: 48),
-                    ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 8,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () => _pick(ImageSource.camera),
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: Text(text.camera),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () => _pick(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_outlined),
-                          label: Text(text.gallery),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              Text(
+                '${product.stock}',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
-              TextFormField(
-                controller: _name,
-                validator: requiredField(context),
-                decoration: InputDecoration(labelText: text.productName),
+              ActionButton(
+                label: text.changeStock,
+                icon: Icons.swap_vert,
+                secondary: true,
+                onPressed: _changeStock,
               ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 12,
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _size,
-                      keyboardType: decimal,
-                      validator: moneyField(context),
-                      decoration: InputDecoration(labelText: text.size),
-                    ),
-                  ),
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _unit,
-                      decoration: InputDecoration(labelText: text.unit),
-                      items: [
-                        for (final unit in const ['g', 'kg', 'ml', 'l'])
-                          DropdownMenuItem(value: unit, child: Text(unit)),
-                      ],
-                      onChanged: (unit) => _unit = unit!,
-                    ),
-                  ),
-                ],
-              ),
-              TextFormField(
-                controller: _shopPrice,
-                keyboardType: decimal,
-                validator: moneyField(context),
-                decoration: InputDecoration(labelText: text.shopPrice),
-              ),
-              TextFormField(
-                controller: _mrp,
-                keyboardType: decimal,
-                validator: moneyField(context),
-                decoration: InputDecoration(labelText: text.mrp),
-              ),
-              if (product == null)
-                TextFormField(
-                  controller: _stock,
-                  keyboardType: TextInputType.number,
-                  validator: _wholeNumber,
-                  decoration: InputDecoration(labelText: text.stock),
-                )
-              else ...[
-                ValueRow(text.stock, '${product.stock}', strong: true),
-                ActionButton(
-                  label: text.changeStock,
-                  secondary: true,
-                  onPressed: _changeStock,
-                ),
-                SwitchListTile(
-                  value: _isActive,
-                  onChanged: (value) => setState(() => _isActive = value),
-                  title: Text(text.showInApp),
-                ),
-              ],
-              ActionButton(label: text.save, onPressed: _save),
             ],
           ),
+        FormSection(
+          title: text.photo,
+          children: [
+            Center(
+              child: _photo == null
+                  ? ProductPhoto(path: product?.photoUrl, size: 140)
+                  : ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.memory(
+                        _photo!,
+                        width: 140,
+                        height: 140,
+                        fit: BoxFit.cover,
+                        cacheWidth: 500,
+                      ),
+                    ),
+            ),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: _photoButton(
+                    Icons.photo_camera_outlined,
+                    text.camera,
+                    ImageSource.camera,
+                  ),
+                ),
+                Expanded(
+                  child: _photoButton(
+                    Icons.photo_library_outlined,
+                    text.gallery,
+                    ImageSource.gallery,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
-      ),
+        FormSection(
+          title: text.products,
+          children: [
+            TextFormField(
+              controller: _name,
+              validator: requiredField(context),
+              decoration: InputDecoration(labelText: text.productName),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: TextFormField(
+                    controller: _size,
+                    keyboardType: decimal,
+                    validator: moneyField(context),
+                    decoration: InputDecoration(labelText: text.size),
+                  ),
+                ),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _unit,
+                    decoration: InputDecoration(labelText: text.unit),
+                    items: [
+                      for (final unit in const ['g', 'kg', 'ml', 'l'])
+                        DropdownMenuItem(value: unit, child: Text(unit)),
+                    ],
+                    onChanged: (unit) => _unit = unit!,
+                  ),
+                ),
+              ],
+            ),
+            if (product == null)
+              TextFormField(
+                controller: _stock,
+                keyboardType: TextInputType.number,
+                validator: _wholeNumber,
+                decoration: InputDecoration(labelText: text.stock),
+              ),
+          ],
+        ),
+        FormSection(
+          title: text.prices,
+          children: [
+            TextFormField(
+              controller: _shopPrice,
+              keyboardType: decimal,
+              validator: moneyField(context),
+              decoration: InputDecoration(
+                labelText: text.shopPrice,
+                prefixText: 'Rs. ',
+              ),
+            ),
+            TextFormField(
+              controller: _mrp,
+              keyboardType: decimal,
+              validator: moneyField(context),
+              decoration: InputDecoration(
+                labelText: text.mrp,
+                prefixText: 'Rs. ',
+              ),
+            ),
+          ],
+        ),
+        if (product != null)
+          AppCard(
+            margin: EdgeInsets.zero,
+            padding: EdgeInsets.zero,
+            child: SwitchListTile(
+              value: _isActive,
+              onChanged: (value) => setState(() => _isActive = value),
+              title: Text(text.showInApp),
+            ),
+          ),
+      ],
     );
   }
+
+  Widget _photoButton(IconData icon, String label, ImageSource source) =>
+      OutlinedButton(
+        onPressed: () => _pick(source),
+        child: Column(
+          spacing: 4,
+          children: [
+            Icon(icon),
+            FitText(label, alignment: Alignment.center),
+          ],
+        ),
+      );
 }
 
 /// Returns a positive number for new goods and a negative one for lost goods.
@@ -308,26 +393,43 @@ class _StockDialogState extends State<_StockDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.text.changeStock),
-    content: TextField(
-      controller: _input,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      decoration: InputDecoration(
-        labelText: context.text.quantity,
-        errorText: _error,
+  Widget build(BuildContext context) => Dialog(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Text(
+            context.text.changeStock,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          TextField(
+            controller: _input,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: context.text.quantity,
+              errorText: _error,
+            ),
+          ),
+          FilledButton.icon(
+            onPressed: () => _done(1),
+            icon: const Icon(Icons.add),
+            label: Text(context.text.addStock),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => _done(-1),
+            icon: const Icon(Icons.remove),
+            label: Text(context.text.removeStock),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.text.cancel),
+          ),
+        ],
       ),
     ),
-    actions: [
-      OutlinedButton(
-        onPressed: () => _done(-1),
-        child: Text(context.text.removeStock),
-      ),
-      FilledButton(
-        onPressed: () => _done(1),
-        child: Text(context.text.addStock),
-      ),
-    ],
   );
 }

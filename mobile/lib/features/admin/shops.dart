@@ -24,35 +24,80 @@ class _AdminShopsState extends State<AdminShops> {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      SearchField(onSearch: (value) => setState(() => _search = value)),
+      SearchField(
+        hint: context.text.searchShops,
+        onSearch: (value) => setState(() => _search = value),
+      ),
       Expanded(
         child: PagedList(
           path: '/shops',
           query: {'search': _search},
           parse: Shop.fromJson,
           emptyText: context.text.noShops,
-          itemBuilder: (context, shop) => ListTile(
-            title: Text(shop.shopName),
-            subtitle: Text(
-              [
-                if (shop.ownerName.isNotEmpty) shop.ownerName,
-                if (!shop.isActive) context.text.disabled,
-              ].join('  •  '),
-            ),
-            trailing: Text(
-              formatMoney(shop.balance),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: shop.balance > 0
-                    ? Theme.of(context).colorScheme.error
-                    : null,
-              ),
-            ),
-            onTap: () => context.open<void>(ShopScreen(shopId: shop.id)),
-          ),
+          emptyIcon: Icons.storefront_outlined,
+          itemBuilder: (context, shop) => _ShopCard(shop: shop),
         ),
       ),
     ],
   );
+}
+
+class _ShopCard extends StatelessWidget {
+  const _ShopCard({required this.shop});
+
+  final Shop shop;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.text;
+    final theme = Theme.of(context).textTheme;
+    final balance = shop.balance;
+    return AppCard(
+      onTap: () => context.open<void>(ShopScreen(shopId: shop.id)),
+      child: Row(
+        spacing: 12,
+        children: [
+          IconTile.name(shop.shopName),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(shop.shopName, style: theme.titleMedium),
+                if (shop.ownerName.isNotEmpty)
+                  Text(shop.ownerName, style: theme.bodySmall),
+                if (!shop.isActive) ...[
+                  const SizedBox(height: 4),
+                  Pill(text.disabled),
+                ],
+              ],
+            ),
+          ),
+          Flexible(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  balance > 0
+                      ? text.owes
+                      : balance == 0
+                      ? text.noDebt
+                      : text.paidAhead,
+                  textAlign: TextAlign.end,
+                  style: theme.labelMedium?.copyWith(
+                    color: balance > 0 ? AppColors.waiting : AppColors.good,
+                  ),
+                ),
+                if (balance != 0)
+                  FitText(formatMoney(balance.abs()), style: theme.titleMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class ShopScreen extends ConsumerWidget {
@@ -67,30 +112,37 @@ class ShopScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(text.shops),
-          bottom: TabBar(
-            tabs: [
-              Tab(text: text.account),
-              Tab(text: text.bills),
-              Tab(text: text.orders),
-            ],
-          ),
-        ),
-        body: TabBarView(
+        appBar: AppBar(title: Text(text.shopDetails)),
+        body: Column(
           children: [
-            AccountList(
-              path: '/shops/$shopId/account',
-              onPaymentTap: (payment) => showVoidSheet(context, payment),
-              below: Loaded(
+            AppTabBar(labels: [text.account, text.bills, text.orders]),
+            Expanded(
+              child: Loaded(
                 scrolls: false,
                 load: () async =>
                     Shop.fromJson(await api.get('/shops/$shopId')),
-                builder: (context, shop) => _ShopActions(shop: shop),
+                builder: (context, shop) => TabBarView(
+                  children: [
+                    AccountList(
+                      path: '/shops/$shopId/account',
+                      onPaymentTap: (payment) =>
+                          showVoidSheet(context, payment),
+                      above: _ShopInfo(shop: shop),
+                      balanceAction: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: AppColors.ink,
+                        ),
+                        onPressed: () => showReceiveSheet(context, shop),
+                        child: Text(text.receiveMoney),
+                      ),
+                    ),
+                    BillList(shopId: shopId),
+                    OrderList(shopId: shopId),
+                  ],
+                ),
               ),
             ),
-            BillList(shopId: shopId),
-            OrderList(shopId: shopId),
           ],
         ),
       ),
@@ -98,50 +150,84 @@ class ShopScreen extends ConsumerWidget {
   }
 }
 
-class _ShopActions extends StatelessWidget {
-  const _ShopActions({required this.shop});
+class _ShopInfo extends StatelessWidget {
+  const _ShopInfo({required this.shop});
 
   final Shop shop;
 
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    final details = [shop.ownerName, shop.phone, shop.address, shop.username];
-    return Column(
-      children: [
-        ListTile(
-          title: Text(
-            shop.shopName,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          subtitle: Text(details.where((line) => line.isNotEmpty).join('\n')),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
+    final theme = Theme.of(context).textTheme;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            spacing: 12,
             children: [
-              FilledButton.icon(
-                onPressed: () => showReceiveSheet(context, shop),
-                icon: const Icon(Icons.payments_outlined),
-                label: Text(text.receiveMoney),
+              IconTile.name(shop.shopName),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(shop.shopName, style: theme.titleLarge),
+                    if (shop.ownerName.isNotEmpty)
+                      Text(
+                        shop.ownerName,
+                        style: theme.bodyLarge?.copyWith(
+                          color: AppColors.muted,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-              OutlinedButton(
-                onPressed: () => context.open<void>(ShopForm(shop: shop)),
-                child: Text(text.editShop),
+              if (!shop.isActive) Pill(text.disabled),
+            ],
+          ),
+          Wrap(
+            spacing: 18,
+            runSpacing: 6,
+            children: [
+              if (shop.phone.isNotEmpty)
+                _detail(context, Icons.phone_outlined, shop.phone),
+              if (shop.address.isNotEmpty)
+                _detail(context, Icons.place_outlined, shop.address),
+              _detail(context, Icons.person_outline, shop.username),
+            ],
+          ),
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => context.open<void>(ShopForm(shop: shop)),
+                  child: Text(text.editShop, textAlign: TextAlign.center),
+                ),
               ),
-              OutlinedButton(
-                onPressed: () =>
-                    context.open<void>(ResetPasswordScreen(shop: shop)),
-                child: Text(text.resetPassword),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () =>
+                      context.open<void>(ResetPasswordScreen(shop: shop)),
+                  child: Text(text.resetPassword, textAlign: TextAlign.center),
+                ),
               ),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
+
+  Widget _detail(BuildContext context, IconData icon, String value) => Row(
+    mainAxisSize: MainAxisSize.min,
+    spacing: 6,
+    children: [
+      Icon(icon, size: 18, color: AppColors.muted),
+      Flexible(child: Text(value)),
+    ],
+  );
 }
 
 class ShopForm extends ConsumerStatefulWidget {
@@ -215,61 +301,77 @@ class _ShopFormState extends ConsumerState<ShopForm> {
   Widget build(BuildContext context) {
     final text = context.text;
     final isNew = widget.shop == null;
-    return Scaffold(
-      appBar: AppBar(title: Text(isNew ? text.newShop : text.editShop)),
-      body: Form(
-        key: _form,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 16,
+    return FormPage(
+      title: isNew ? text.newShop : text.editShop,
+      formKey: _form,
+      bottom: ActionButton(label: text.save, onPressed: _save),
+      children: [
+        FormSection(
+          title: text.shopDetails,
+          children: [
+            TextFormField(
+              controller: _shopName,
+              validator: requiredField(context),
+              decoration: InputDecoration(labelText: text.shopName),
+            ),
+            TextFormField(
+              controller: _ownerName,
+              decoration: InputDecoration(labelText: text.ownerName),
+            ),
+            TextFormField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(labelText: text.phone),
+            ),
+            TextFormField(
+              controller: _address,
+              decoration: InputDecoration(labelText: text.address),
+            ),
+          ],
+        ),
+        if (isNew) ...[
+          FormSection(
+            title: text.loginDetails,
             children: [
               TextFormField(
-                controller: _shopName,
+                controller: _username,
+                autocorrect: false,
                 validator: requiredField(context),
-                decoration: InputDecoration(labelText: text.shopName),
-              ),
-              TextFormField(
-                controller: _ownerName,
-                decoration: InputDecoration(labelText: text.ownerName),
-              ),
-              TextFormField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                decoration: InputDecoration(labelText: text.phone),
-              ),
-              TextFormField(
-                controller: _address,
-                decoration: InputDecoration(labelText: text.address),
-              ),
-              if (isNew) ...[
-                TextFormField(
-                  controller: _username,
-                  autocorrect: false,
-                  validator: requiredField(context),
-                  decoration: InputDecoration(labelText: text.username),
+                decoration: InputDecoration(
+                  labelText: text.username,
+                  prefixIcon: const Icon(Icons.person_outline),
                 ),
-                PasswordField(controller: _password, label: text.password),
-                TextFormField(
-                  controller: _openingBalance,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: moneyField(context, optional: true),
-                  decoration: InputDecoration(labelText: text.openingBalance),
-                ),
-              ] else
-                SwitchListTile(
-                  value: _isActive,
-                  onChanged: (value) => setState(() => _isActive = value),
-                  title: Text(text.accountActive),
-                ),
-              ActionButton(label: text.save, onPressed: _save),
+              ),
+              PasswordField(controller: _password, label: text.password),
             ],
           ),
-        ),
-      ),
+          FormSection(
+            title: text.oldDebt,
+            children: [
+              TextFormField(
+                controller: _openingBalance,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                validator: moneyField(context, optional: true),
+                decoration: InputDecoration(
+                  labelText: text.openingBalance,
+                  prefixText: 'Rs. ',
+                ),
+              ),
+            ],
+          ),
+        ] else
+          AppCard(
+            margin: EdgeInsets.zero,
+            padding: EdgeInsets.zero,
+            child: SwitchListTile(
+              value: _isActive,
+              onChanged: (value) => setState(() => _isActive = value),
+              title: Text(text.accountActive),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -308,21 +410,19 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    return Scaffold(
-      appBar: AppBar(title: Text(text.resetPassword)),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Text('${widget.shop.shopName} (${widget.shop.username})'),
-            const SizedBox(height: 16),
-            PasswordField(controller: _password, label: text.newPassword),
-            const SizedBox(height: 16),
-            ActionButton(label: text.save, onPressed: _save),
-          ],
+    return FormPage(
+      title: text.resetPassword,
+      formKey: _form,
+      bottom: ActionButton(label: text.save, onPressed: _save),
+      children: [
+        Text(
+          widget.shop.shopName,
+          style: Theme.of(context).textTheme.titleLarge,
         ),
-      ),
+        Text('${text.username}: ${widget.shop.username}'),
+        const SizedBox(height: 16),
+        PasswordField(controller: _password, label: text.newPassword),
+      ],
     );
   }
 }

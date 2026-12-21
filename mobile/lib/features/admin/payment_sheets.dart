@@ -15,7 +15,7 @@ Future<void> _show(BuildContext context, Widget sheet) =>
       builder: (context) => Padding(
         padding: EdgeInsets.fromLTRB(
           16,
-          24,
+          0,
           16,
           MediaQuery.viewInsetsOf(context).bottom + 24,
         ),
@@ -29,16 +29,16 @@ Future<void> showSettleSheet(BuildContext context, Bill bill) =>
 
 /// Money for the whole account.
 Future<void> showReceiveSheet(BuildContext context, Shop shop) =>
-    _show(context, _PaymentSheet(shopName: shop.shopName, shopId: shop.id));
+    _show(context, _PaymentSheet(shopName: shop.shopName, shop: shop));
 
 Future<void> showVoidSheet(BuildContext context, AccountEntry payment) =>
     _show(context, _VoidSheet(payment: payment));
 
 class _PaymentSheet extends ConsumerStatefulWidget {
-  const _PaymentSheet({required this.shopName, this.shopId, this.bill});
+  const _PaymentSheet({required this.shopName, this.shop, this.bill});
 
   final String shopName;
-  final String? shopId;
+  final Shop? shop;
   final Bill? bill;
 
   @override
@@ -109,7 +109,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     }
     await ref.read(apiProvider).post(
       bill == null
-          ? '/shops/${widget.shopId}/payments'
+          ? '/shops/${widget.shop!.id}/payments'
           : '/bills/${bill.id}/settle',
       {...payment, 'client_request_id': _requestId},
     );
@@ -133,8 +133,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             bill == null ? text.receiveMoney : text.settle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
-          Text(widget.shopName),
-          if (bill == null)
+          Text(widget.shopName, style: Theme.of(context).textTheme.titleMedium),
+          if (bill == null) ...[
             TextFormField(
               controller: _amount,
               autofocus: true,
@@ -145,20 +145,49 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               decoration: InputDecoration(
                 labelText: text.amount,
                 helperText: text.receiveHint,
+                prefixText: 'Rs. ',
               ),
-            )
-          else
+            ),
+            if (widget.shop!.balance > 0)
+              OutlinedButton(
+                onPressed: () =>
+                    _amount.text = moneyForApi(widget.shop!.balance),
+                child: Text(
+                  text.fullDebt(formatMoney(widget.shop!.balance)),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+          ] else
             ValueRow(text.due, formatMoney(bill.due), strong: true),
           TextField(
             controller: _note,
             maxLength: 500,
             decoration: InputDecoration(labelText: text.note),
           ),
-          OutlinedButton.icon(
-            onPressed: _pickDate,
-            icon: const Icon(Icons.event),
-            label: Text(
-              '${text.paidOn}: ${formatDate(_paidAt ?? DateTime.now())}',
+          AppCard(
+            margin: EdgeInsets.zero,
+            onTap: _pickDate,
+            child: Row(
+              spacing: 12,
+              children: [
+                const Icon(Icons.event, color: AppColors.brand),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text.paidOn,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Text(
+                        formatDate(_paidAt ?? DateTime.now()),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.edit_outlined, color: AppColors.muted),
+              ],
             ),
           ),
           ActionButton(label: text.save, onPressed: _save),

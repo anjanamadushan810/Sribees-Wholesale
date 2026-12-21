@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/session.dart';
@@ -33,15 +34,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// The example logins; tapping one fills in the form.
-  Widget _demoLogins(DemoServer server) => Card(
+  Widget _demoLogins(DemoServer server) => AppCard(
+    margin: const EdgeInsets.only(top: 8),
+    padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
     child: Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(context.text.demoTitle, textAlign: TextAlign.center),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            context.text.demoTitle,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ),
+        const SizedBox(height: 6),
         for (final login in demoLogins)
           ListTile(
+            leading: IconTile(
+              login.role == 'Admin'
+                  ? Icons.admin_panel_settings_outlined
+                  : Icons.storefront_outlined,
+            ),
             title: Text('${login.role}: ${login.username}'),
             subtitle: Text(login.password),
             trailing: const Icon(Icons.touch_app_outlined),
@@ -62,40 +75,92 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     ),
   );
 
+  Widget _header(BuildContext context) => SafeArea(
+    bottom: false,
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        children: [
+          Container(
+            width: 88,
+            height: 88,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Image.asset(
+              'assets/images/logo.png',
+              excludeFromSemantics: true,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FitText(
+            'Sribees Wholesale',
+            alignment: Alignment.center,
+            style: Theme.of(context).textTheme.headlineMedium
+                ?.copyWith(color: Colors.white),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final text = context.text;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [
-                  Text(
-                    'Sribees Wholesale',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          child: ColoredBox(
+            color: AppColors.brand,
+            child: Column(
+              children: [
+                _header(context),
+                Container(
+                  constraints: BoxConstraints(
+                    minHeight: MediaQuery.sizeOf(context).height * 0.7,
                   ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _username,
-                    autocorrect: false,
-                    textInputAction: TextInputAction.next,
-                    validator: requiredField(context),
-                    decoration: InputDecoration(labelText: text.username),
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
+                  decoration: const BoxDecoration(
+                    color: AppColors.page,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(28),
+                    ),
                   ),
-                  PasswordField(controller: _password, label: text.password),
-                  ActionButton(label: text.login, onPressed: _login),
-                  const Center(child: LanguagePicker()),
-                  if (ref.watch(demoServerProvider) case final server?)
-                    _demoLogins(server),
-                ],
-              ),
+                  child: Form(
+                    key: _form,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 16,
+                      children: [
+                        Text(
+                          text.loginHint,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                        TextFormField(
+                          controller: _username,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          validator: requiredField(context),
+                          decoration: InputDecoration(
+                            labelText: text.username,
+                            prefixIcon: const Icon(Icons.person_outline),
+                          ),
+                        ),
+                        PasswordField(
+                          controller: _password,
+                          label: text.password,
+                        ),
+                        ActionButton(label: text.login, onPressed: _login),
+                        const LanguagePicker(),
+                        if (ref.watch(demoServerProvider) case final server?)
+                          _demoLogins(server),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -134,6 +199,7 @@ class _PasswordFieldState extends State<PasswordField> {
         (value) => value!.isEmpty ? context.text.required : null,
     decoration: InputDecoration(
       labelText: widget.label,
+      prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(
         icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
         onPressed: () => setState(() => _hidden = !_hidden),
@@ -147,6 +213,7 @@ class LanguagePicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => SegmentedButton<String>(
+    expandedInsets: EdgeInsets.zero,
     segments: const [
       ButtonSegment(value: 'si', label: Text('සිංහල')),
       ButtonSegment(value: 'en', label: Text('English')),

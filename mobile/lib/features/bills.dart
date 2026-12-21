@@ -20,20 +20,12 @@ class BillList extends StatelessWidget {
     query: {'shop_id': shopId},
     parse: Bill.fromJson,
     emptyText: context.text.noBills,
-    itemBuilder: (context, bill) => ListTile(
-      title: Text(bill.isOldDebt ? context.text.oldDebt : bill.number),
-      subtitle: Text(formatDate(bill.issuedAt)),
-      trailing: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Text(
-            formatMoney(bill.total),
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          StatusLabel(bill.status),
-        ],
-      ),
+    emptyIcon: Icons.receipt_long_outlined,
+    itemBuilder: (context, bill) => RecordCard(
+      title: bill.isOldDebt ? context.text.oldDebt : bill.number,
+      details: [formatDate(bill.issuedAt)],
+      amount: bill.total,
+      status: bill.status,
       onTap: () => context.open<void>(BillScreen(billId: bill.id)),
     ),
   );
@@ -48,7 +40,7 @@ class BillScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(apiProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(context.text.bills)),
+      appBar: AppBar(title: Text(context.text.billTitle)),
       body: Loaded(
         load: () async => Bill.fromJson(await api.get('/bills/$billId')),
         builder: (context, bill) => _details(context, ref, bill),
@@ -59,36 +51,59 @@ class BillScreen extends ConsumerWidget {
   Widget _details(BuildContext context, WidgetRef ref, Bill bill) {
     final text = context.text;
     final isAdmin = ref.watch(sessionProvider).value?.isAdmin ?? false;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
+    return Column(
       children: [
-        ListTile(
-          title: Text(bill.isOldDebt ? text.oldDebt : bill.number),
-          subtitle: Text(bill.shopName),
-          trailing: StatusLabel(bill.status),
+        Expanded(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            children: [
+              RecordHeader(
+                title: bill.isOldDebt ? text.oldDebt : bill.number,
+                shopName: bill.shopName,
+                status: bill.status,
+                rows: [ValueRow(text.billedAt, formatDate(bill.issuedAt))],
+              ),
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: Column(
+                  children: [
+                    if (bill.items.isNotEmpty) ...[
+                      ItemRows(items: bill.items),
+                      const Divider(),
+                      const SizedBox(height: 6),
+                    ],
+                    ValueRow(text.total, formatMoney(bill.total)),
+                    ValueRow(text.paid, formatMoney(bill.paid)),
+                    ValueRow(text.due, formatMoney(bill.due), strong: true),
+                  ],
+                ),
+              ),
+              if (bill.payments.isNotEmpty) ...[
+                SectionTitle(text.payments),
+                AppCard(
+                  child: Column(
+                    children: [
+                      for (final payment in bill.payments)
+                        ValueRow(
+                          formatDate(payment.paidAt),
+                          formatMoney(payment.amount),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
-        ValueRow(text.billedAt, formatDate(bill.issuedAt)),
-        const Divider(),
-        if (bill.items.isNotEmpty) ...[
-          ItemRows(items: bill.items),
-          const Divider(),
-        ],
-        ValueRow(text.total, formatMoney(bill.total), strong: true),
-        ValueRow(text.paid, formatMoney(bill.paid)),
-        ValueRow(text.due, formatMoney(bill.due), strong: true),
-        if (bill.payments.isNotEmpty) ...[
-          const Divider(),
-          ListTile(title: Text(text.payments)),
-          for (final payment in bill.payments)
-            ValueRow(formatDate(payment.paidAt), formatMoney(payment.amount)),
-        ],
         if (isAdmin && bill.due > 0)
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(
-              onPressed: () => showSettleSheet(context, bill),
-              icon: const Icon(Icons.check_circle_outline),
-              label: Text(text.settle),
+          BottomBar(
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => showSettleSheet(context, bill),
+                child: Text(text.settle),
+              ),
             ),
           ),
       ],

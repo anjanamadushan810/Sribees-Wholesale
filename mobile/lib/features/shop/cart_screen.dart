@@ -9,9 +9,13 @@ import 'cart.dart';
 import 'shop_home.dart';
 
 class CartScreen extends ConsumerStatefulWidget {
-  const CartScreen({super.key, required this.onOrdered});
+  const CartScreen({
+    super.key,
+    required this.onOrdered,
+    required this.onBrowse,
+  });
 
-  final VoidCallback onOrdered;
+  final VoidCallback onOrdered, onBrowse;
 
   @override
   ConsumerState<CartScreen> createState() => _CartScreenState();
@@ -57,58 +61,65 @@ class _CartScreenState extends ConsumerState<CartScreen> {
   Widget build(BuildContext context) {
     final text = context.text;
     final cart = ref.watch(cartProvider);
-    if (cart.lines.isEmpty) return Center(child: Text(text.cartEmpty));
+    if (cart.lines.isEmpty) {
+      return Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.shopping_cart_outlined,
+            title: text.cartEmpty,
+            hint: text.cartEmptyHint,
+            action: FilledButton(
+              onPressed: widget.onBrowse,
+              child: Text(text.startShopping),
+            ),
+          ),
+        ),
+      );
+    }
     return Column(
       children: [
         Expanded(
           child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 12),
             children: [
               for (final line in cart.lines.values)
-                Dismissible(
+                ProductRow(
                   key: ValueKey(line.product.id),
-                  background: ColoredBox(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: Center(child: Text(text.remove)),
-                  ),
-                  onDismissed: (_) => ref
+                  product: line.product,
+                  problem: _problem(text, line),
+                  lineTotal: line.total,
+                  onRemove: () => ref
                       .read(cartProvider.notifier)
                       .setQuantity(line.product, 0),
-                  child: Column(
-                    children: [
-                      ProductRow(
-                        product: line.product,
-                        problem: _problem(text, line),
-                      ),
-                      ValueRow(text.total, formatMoney(line.total)),
-                      const Divider(),
-                    ],
-                  ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                 child: TextField(
                   controller: _note,
                   maxLength: 500,
-                  decoration: InputDecoration(labelText: text.note),
+                  minLines: 1,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: text.note,
+                    prefixIcon: const Icon(Icons.edit_note),
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        Material(
-          elevation: 8,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ValueRow(text.total, formatMoney(cart.total), strong: true),
-                ActionButton(
-                  label: text.placeOrder,
-                  onPressed: cart.hasBlockingProblem ? null : _order,
-                ),
-              ],
-            ),
+        BottomBar(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              ValueRow(text.total, formatMoney(cart.total), strong: true),
+              const SizedBox(height: 6),
+              ActionButton(
+                label: text.placeOrder,
+                onPressed: cart.hasBlockingProblem ? null : _order,
+              ),
+            ],
           ),
         ),
       ],

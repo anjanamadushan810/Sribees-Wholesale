@@ -236,5 +236,53 @@
   "summary": "සාරාංශය",
   "demoTitle": "Demo එකක්. Server එකක් නෑ, දත්ත මේ ෆෝන් එකේ විතරයි.",
   "demoReset": "Demo දත්ත මුල් විදිහට",
-  "demoResetConfirm": "ඔයා දාපු ඔක්කොම මකලා මුල් demo දත්ත දාන්නද?"
+  "demoResetConfirm": "ඔයා දාපු ඔක්කොම මකලා මුල් demo දත්ත දාන්නද?",
+  "clear": "මකන්න",
+  "searchProducts": "බඩුවේ නම හොයන්න",
+  "searchShops": "මුදලාලිව හොයන්න",
+  "viewCart": "කූඩය බලන්න",
+  "startShopping": "බඩු බලන්න",
+  "cartEmptyHint": "බඩු පිටුවෙන් ඕන දේවල් තෝරගන්න",
+  "itemsInCart": "බඩු වර්ග {count}",
+  "@itemsInCart": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "settings": "සැකසුම්",
+  "history": "බිල් සහ ගෙවීම්",
+  "noDebt": "ණය නෑ",
+  "owes": "ණය",
+  "paidAhead": "වැඩිපුර ගෙවලා",
+  "orderTitle": "ඕඩර් එක",
+  "billTitle": "බිල",
+  "shopDetails": "කඩේ විස්තර",
+  "loginDetails": "ඇතුල් වෙන විස්තර",
+  "prices": "මිල",
+  "checkQuantities": "දෙන ගාණ හරිද බලන්න",
+  "wasMoneyTaken": "සල්ලි ගත්තද?",
+  "paidFullHint": "මුළු බිලම දැන් ගෙව්වා",
+  "paidPartialHint": "ඉතුරු ගාණ ණයට",
+  "paidNoneHint": "මුළු බිලම ණයට",
+  "choosePayment": "සල්ලි ගත්තද කියලා උඩින් තෝරන්න",
+  "fullDebt": "මුළු ණයම: {amount}",
+  "@fullDebt": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "loginHint": "ඔයාගේ ගිණුමට ඇතුල් වෙන්න",
+  "errorCamera": "ෆොටෝ ගන්න බෑ. ෆෝන් එකේ settings වලින් කැමරාවට අවසර දෙන්න.",
+  "atMost": "වැඩිම {count} යි",
+  "@atMost": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  }
 }
