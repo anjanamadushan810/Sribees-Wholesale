@@ -24,6 +24,7 @@ void main() {
   });
 
   test('shows Sri Lankan time', () {
+    expect(formatDate(DateTime.utc(2026, 1, 5, 6, 30)), '2026-01-05 12:00 PM');
     expect(formatDate(DateTime.utc(2026, 12, 21, 20)), '2026-12-22 1:30 AM');
   });
 }

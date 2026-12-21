@@ -54,8 +54,7 @@ class Api {
         '/api/v1$path',
         data: body,
         queryParameters: {
-          for (final MapEntry(:key, :value) in query.entries)
-            if (value != null) key: value,
+          for (final MapEntry(:key, :value) in query.entries) key: ?value,
         },
         options: Options(
           method: method,

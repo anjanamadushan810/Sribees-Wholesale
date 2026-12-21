@@ -30,5 +30,8 @@ String formatMoney(int cents) {
 /// Sri Lankan time, whatever the phone is set to.
 String formatDate(DateTime time) {
   final local = time.toUtc().add(const Duration(hours: 5, minutes: 30));
-  return DateFormat('yyyy-MM-dd h:mm a', 'en').format(local);
+  String two(int number) => number.toString().padLeft(2, '0');
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  return '${local.year}-${two(local.month)}-${two(local.day)} '
+      '$hour:${two(local.minute)} ${local.hour < 12 ? 'AM' : 'PM'}';
 }

@@ -149,12 +149,19 @@ Future<MemorySessionStore> startApp(
       child: const SribeesWholesaleApp(),
     ),
   );
-  await tester.pumpAndSettle();
+  await settle(tester);
   return store;
+}
+
+/// Not pumpAndSettle: a button keeps its spinner while a dialog asks to confirm.
+Future<void> settle(WidgetTester tester) async {
+  for (var frame = 0; frame < 20; frame++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
 }
 
 Future<void> tap(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.tap(finder);
-  await tester.pumpAndSettle();
+  await settle(tester);
 }
