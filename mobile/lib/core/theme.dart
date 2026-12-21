@@ -169,6 +169,11 @@ ThemeData appTheme() {
       indicatorSize: TabBarIndicatorSize.tab,
       dividerColor: AppColors.line,
     ),
+    popupMenuTheme: const PopupMenuThemeData(
+      color: Colors.white,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: _radius),
+    ),
     dialogTheme: const DialogThemeData(
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,

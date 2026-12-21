@@ -335,12 +335,7 @@ class QuantityPicker extends ConsumerWidget {
         ref.read(cartProvider.notifier).setQuantity(product, value);
 
     if (qty == 0) {
-      // Soft, because it is on every card. "View cart" is the main button.
       return FilledButton(
-        style: FilledButton.styleFrom(
-          backgroundColor: AppColors.brandSoft,
-          foregroundColor: AppColors.brand,
-        ),
         onPressed: product.stock > 0
             ? () {
                 HapticFeedback.selectionClick();
