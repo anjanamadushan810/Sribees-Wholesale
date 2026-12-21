@@ -15,10 +15,12 @@ The app talks only to the API, never directly to the database.
 
 ## Status
 
-In development. `backend/` has only a health check so far, and `mobile/` does
-not exist yet.
+In development. `backend/` has only a health check so far, and `mobile/` shows
+only the app name.
 
-GitHub Actions lints and tests the backend on every push that changes it.
+GitHub Actions checks each part on every push that changes it. The Mobile
+workflow also builds a test APK: open a run and download
+`sribees-wholesale-apk`.
 
 ## Run the backend
 
@@ -32,6 +34,15 @@ uvicorn app.main:app --reload
 
 `http://127.0.0.1:8000/health` should answer `{"status":"ok"}`. Run the tests
 with `pytest`.
+
+## Run the app
+
+Needs Flutter 3.47.6 and an Android phone or emulator.
+
+```
+cd mobile
+flutter run
+```
 
 ## Secrets
 
