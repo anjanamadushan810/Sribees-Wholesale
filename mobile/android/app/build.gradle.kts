@@ -28,20 +28,6 @@ android {
         versionName = flutter.versionName
     }
 
-    // Two apps that can be installed side by side on one phone.
-    flavorDimensions += "app"
-    productFlavors {
-        create("original") {
-            dimension = "app"
-            manifestPlaceholders["appLabel"] = "Sribees Wholesale"
-        }
-        create("demo") {
-            dimension = "app"
-            applicationIdSuffix = ".demo"
-            manifestPlaceholders["appLabel"] = "Sribees Demo"
-        }
-    }
-
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

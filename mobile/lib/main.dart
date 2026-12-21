@@ -1,14 +1,10 @@
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/api.dart';
 import 'core/session.dart';
 import 'core/theme.dart';
-import 'demo/demo_server.dart';
 import 'features/admin/admin_home.dart';
 import 'features/login_screen.dart';
 import 'features/shop/shop_home.dart';
@@ -19,20 +15,11 @@ Future<void> main() async {
   final preferences = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(
-      overrides: [
-        preferencesProvider.overrideWithValue(preferences),
-        if (isDemoBuild) ...demoOverrides(DemoServer(preferences)),
-      ],
+      overrides: [preferencesProvider.overrideWithValue(preferences)],
       child: const SribeesWholesaleApp(),
     ),
   );
 }
-
-/// Answers every request inside the phone.
-List<Override> demoOverrides(DemoServer server) => [
-  demoServerProvider.overrideWithValue(server),
-  apiProvider.overrideWithValue(Api(Dio()..httpClientAdapter = server)),
-];
 
 class SribeesWholesaleApp extends ConsumerStatefulWidget {
   const SribeesWholesaleApp({super.key});
@@ -87,12 +74,8 @@ class _SribeesWholesaleAppState extends ConsumerState<SribeesWholesaleApp> {
       supportedLocales: AppText.supportedLocales,
       localizationsDelegates: AppText.localizationsDelegates,
       theme: appTheme(),
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.4,
-        child: ref.watch(demoServerProvider) == null
-            ? child!
-            : _DemoFrame(child: child!),
-      ),
+      builder: (context, child) =>
+          MediaQuery.withClampedTextScaling(maxScaleFactor: 1.4, child: child!),
       home: session.isLoading && user == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : user == null
@@ -102,41 +85,4 @@ class _SribeesWholesaleAppState extends ConsumerState<SribeesWholesaleApp> {
           : ShopHome(key: ValueKey(user.id)),
     );
   }
-}
-
-/// A thin line above every page. A corner ribbon would cover the buttons.
-class _DemoFrame extends StatelessWidget {
-  const _DemoFrame({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: SystemUiOverlayStyle.light,
-    child: Material(
-      color: AppColors.ink,
-      child: Column(
-        children: [
-          SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text(
-                'DEMO',
-                style: Theme.of(context).textTheme.labelSmall
-                    ?.copyWith(color: Colors.white),
-              ),
-            ),
-          ),
-          Expanded(
-            child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: child,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }

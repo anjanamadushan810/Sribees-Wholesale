@@ -6,11 +6,143 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sribees_wholesale/core/models.dart';
 import 'package:sribees_wholesale/l10n/app_localizations.dart';
 
 import 'fake_server.dart';
 
-/// Opens every page with the demo data. Anything that does not fit on the
+/// A small business with something in every list.
+FakeServer _filledServer() {
+  String ago({int days = 0, int hours = 0}) => DateTime.now()
+      .toUtc()
+      .subtract(Duration(days: days, hours: hours))
+      .toIso8601String();
+
+  final products = [
+    for (final (id, name, size, price, mrp, stock) in [
+      ('milk', 'කිරිපිටි Milk Powder', '400 g', '1050.00', '1150.00', 70),
+      ('sauce', 'තක්කාලි සෝස් Tomato Sauce', '400 g', '410.00', '480.00', 0),
+      ('tea', 'තේ කොළ Tea', '200 g', '390.00', '450.00', 100),
+      ('noodles', 'නූඩ්ල්ස් Noodles', '75 g', '105.00', '130.00', 5),
+      ('oil', 'පොල් තෙල් Coconut Oil', '1 l', '820.00', '950.00', 34),
+      ('soap', 'සබන් Soap', '100 g', '120.00', '150.00', 138),
+    ])
+      {
+        ...product(stock: stock),
+        'id': id,
+        'name': name,
+        'size_text': size,
+        'shop_price': price,
+        'mrp': mrp,
+      },
+  ];
+  List<Json> items({int? delivered}) => [
+    for (final (id, name, price, qty) in [
+      ('i1', 'කිරිපිටි Milk Powder', '1050.00', 2),
+      ('i2', 'පොල් තෙල් Coconut Oil', '820.00', 6),
+    ])
+      {
+        'id': id,
+        'name': name,
+        'size_text': '400 g',
+        'unit_price': price,
+        'qty_ordered': qty,
+        'qty_delivered': delivered,
+      },
+  ];
+  final waiting = {
+    ...order(),
+    'shop_name': 'නිමල් ස්ටෝර්ස්',
+    'total': '7020.00',
+    'note': 'හවසට එවන්න',
+    'created_at': ago(hours: 1),
+    'items': items(),
+  };
+  Json bill(String id, String kind, String status, String paid, String due) => {
+    'id': id,
+    'bill_no': 1004,
+    'kind': kind,
+    'shop_name': 'නිමල් ස්ටෝර්ස්',
+    'status': status,
+    'issued_at': ago(days: 9),
+    'total': '27700.00',
+    'paid': paid,
+    'due': due,
+    'items': kind == 'order' ? items(delivered: 2) : <Json>[],
+    'payments': [
+      {'paid_at': ago(days: 5), 'amount': '20000.00'},
+    ],
+  };
+  final part = bill('part', 'order', 'partly_paid', '20000.00', '7700.00');
+  final old = bill('old', 'opening', 'unpaid', '0.00', '27700.00');
+  final account = page(
+    [
+      {
+        ...part,
+        'type': 'bill',
+        'at': ago(days: 9),
+        'amount': '27700.00',
+        'note': '',
+      },
+      for (final voided in [false, true])
+        {
+          'type': 'payment',
+          'id': 'payment-$voided',
+          'kind': 'account',
+          'at': ago(days: 5),
+          'amount': '20000.00',
+          'note': 'බැංකුවට දැම්මා',
+          'voided_at': voided ? ago(days: 4) : null,
+          'void_reason': voided ? 'වැරදි ගාණ' : null,
+        },
+    ],
+    {'balance': '1222700.00'},
+  );
+  final kamal = {
+    ...user(),
+    'id': 'kamal',
+    'username': 'kamal',
+    'shop_name': 'Kamal Traders',
+    'owner_name': 'Kamal',
+    'phone': '070 000 0002',
+    'address': 'Kandy',
+    'is_active': true,
+    'balance': '1222700.00',
+  };
+
+  return FakeServer()
+    ..routes['POST /auth/login'] = ((body) {
+      final admin = (body! as Json)['username'] == 'admin';
+      final name = {'shop_name': admin ? '' : 'නිමල් ස්ටෝර්ස්'};
+      return (
+        200,
+        {
+          'token': 't',
+          'user': {...user(admin: admin), ...name},
+        },
+      );
+    })
+    ..on('POST /auth/logout', <String, dynamic>{})
+    ..on('GET /products', page(products))
+    ..on('GET /orders', page([waiting]))
+    ..on('GET /orders/order-1', waiting)
+    ..on('POST /orders', waiting, status: 201)
+    ..on('GET /bills', page([part, old]))
+    ..on('GET /bills/part', part)
+    ..on('GET /bills/old', old)
+    ..on('GET /me/account', account)
+    ..on('GET /shops', page([kamal]))
+    ..on('GET /shops/kamal', kamal)
+    ..on('GET /shops/kamal/account', account)
+    ..on('POST /shops/kamal/payments', <String, dynamic>{}, status: 201)
+    ..on('GET /admin/summary', {
+      'pending_orders': 1,
+      'total_debt': '1222700.00',
+      'shops_owing': 1,
+    });
+}
+
+/// Opens every page with example answers. Anything that does not fit on the
 /// screen makes the test fail. With SCREENSHOTS set to a folder, it also saves
 /// a picture of each page there.
 void main() {
@@ -72,7 +204,8 @@ void main() {
       }
 
       Future<void> logIn(String login) async {
-        await tap(tester, find.textContaining(': $login'));
+        await tester.enterText(find.byType(TextFormField).first, login);
+        await tester.enterText(find.byType(TextFormField).last, 'secret-1');
         await tap(tester, find.widgetWithText(FilledButton, text.login));
       }
 
@@ -86,8 +219,7 @@ void main() {
 
       await startApp(
         tester,
-        FakeServer(),
-        demo: true,
+        _filledServer(),
         language: language,
         size: size,
         textScale: scale,

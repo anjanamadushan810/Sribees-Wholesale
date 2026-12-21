@@ -17,11 +17,9 @@ The app talks only to the API, never directly to the database.
 
 In development. `mobile/` has every screen except order notifications.
 
-GitHub Actions checks each part on every push that changes it. To build a test
-APK, start the Mobile workflow by hand (Actions > Mobile > Run workflow) and
-download `sribees-wholesale-apk` from the finished run. Without a server address
-it builds a demo: example data and logins live inside the phone, and nothing is
-sent anywhere. Never give a demo build to a real shop.
+GitHub Actions checks each part on every push that changes it. To build an APK,
+start the Mobile workflow by hand (Actions > Mobile > Run workflow), give the
+address of the server and download `sribees-wholesale-apk` from the finished run.
 
 ## Run the backend
 
@@ -52,8 +50,7 @@ Needs Flutter 3.47.6 and an Android phone or emulator.
 
 ```
 cd mobile
-flutter run --flavor original --dart-define=API_BASE_URL=http://<this computer>:8000
-flutter run --flavor demo --dart-define=DEMO=true   # without a server
+flutter run --dart-define=API_BASE_URL=http://<this computer>:8000
 ```
 
 ## Secrets

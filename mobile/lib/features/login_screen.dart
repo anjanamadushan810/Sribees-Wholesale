@@ -4,8 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/session.dart';
 import '../core/widgets.dart';
-import '../demo/demo_data.dart';
-import '../demo/demo_server.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -33,52 +31,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .read(sessionProvider.notifier)
         .login(_username.text, _password.text);
   }
-
-  /// The example logins; tapping one fills in the form.
-  Widget _demoLogins(DemoServer server) => AppCard(
-    margin: const EdgeInsets.only(top: 8),
-    padding: const EdgeInsets.fromLTRB(4, 14, 4, 4),
-    child: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
-            context.text.demoTitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-        const SizedBox(height: 6),
-        for (final login in demoLogins)
-          ListTile(
-            leading: IconTile(
-              login.role == 'Admin'
-                  ? Icons.admin_panel_settings_outlined
-                  : Icons.storefront_outlined,
-            ),
-            title: Text('${login.role}: ${login.username}'),
-            subtitle: Text(login.password),
-            trailing: const Icon(Icons.touch_app_outlined),
-            onTap: () {
-              _username.text = login.username;
-              _password.text = login.password;
-            },
-          ),
-        TextButton(
-          onPressed: () async {
-            if (await confirm(
-              context,
-              context.text.demoResetConfirm,
-              danger: true,
-            )) {
-              server.reset();
-            }
-          },
-          child: Text(context.text.demoReset),
-        ),
-      ],
-    ),
-  );
 
   Widget _header(BuildContext context) => SafeArea(
     bottom: false,
@@ -164,8 +116,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           onPressed: _login,
                         ),
                         const LanguagePicker(),
-                        if (ref.watch(demoServerProvider) case final server?)
-                          _demoLogins(server),
                       ],
                     ),
                   ),

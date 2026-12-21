@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -576,15 +574,6 @@ class ProductPhoto extends StatelessWidget {
         dimension: size,
         child: path == null
             ? empty
-            : path!.startsWith('data:')
-            // Only the demo keeps photos as text.
-            ? Image.memory(
-                base64Decode(path!.split(',').last),
-                fit: BoxFit.cover,
-                cacheWidth: 300,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => empty,
-              )
             : CachedNetworkImage(
                 imageUrl: mediaUrl(path!),
                 fit: BoxFit.cover,

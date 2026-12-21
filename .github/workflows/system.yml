@@ -61,7 +61,7 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          flutter build apk --debug --flavor original
+          flutter build apk --debug
       - name: Allow the emulator to use KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -76,7 +76,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           working-directory: mobile
-          script: flutter test integration_test/system_test.dart --flavor original --dart-define=API_BASE_URL=http://10.0.2.2:8000 --reporter json > output.txt
+          script: flutter test integration_test/system_test.dart --dart-define=API_BASE_URL=http://10.0.2.2:8000 --reporter json > output.txt
       - name: Result
         run: |
           grep -c '"result":"success","skipped":false,"hidden":false' mobile/output.txt

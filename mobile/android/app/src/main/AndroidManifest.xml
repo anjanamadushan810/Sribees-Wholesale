@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:allowBackup="false"
-        android:label="${appLabel}"
+        android:label="Sribees Wholesale"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
