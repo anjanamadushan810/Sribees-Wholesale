@@ -17,7 +17,7 @@ MAX_TOTAL = Decimal("9999999999.99")
 class OrderProblem(Exception):
     """The request cannot be done. `code` and `details` go to the app."""
 
-    def __init__(self, code: str, **details: Any) -> None:
+    def __init__(self, code: str, /, **details: Any) -> None:
         super().__init__(code)
         self.code = code
         self.details = details

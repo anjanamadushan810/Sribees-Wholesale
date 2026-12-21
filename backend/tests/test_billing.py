@@ -17,7 +17,7 @@ class Ledger:
         self.admin, self.shop = admin, shop
         self.product = add_product(admin, stock=1_000_000, price="1.00")
 
-    def bill(self, amount: int, **delivery: object) -> dict:
+    def bill(self, amount: int, /, **delivery: object) -> dict:
         order = deliver(self.admin, place(self.shop, (self.product, amount)), **delivery)
         return self.read(order["bill"])
 
