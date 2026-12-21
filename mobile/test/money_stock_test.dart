@@ -188,6 +188,9 @@ void main() {
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
     expect(find.textContaining('Rs. 95.00'), findsWidgets);
+    // Known problem: the message covers the button until it goes away.
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
     server.on('POST /orders', order(), status: 201);
     await tap(tester, find.text('Place order'));
     await tap(tester, find.text('Yes'));
