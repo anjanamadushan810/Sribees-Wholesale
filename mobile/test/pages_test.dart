@@ -165,6 +165,9 @@ void main() {
       await tap(tester, find.text(text.payment).first);
       await formPage('void-payment');
       await back();
+      // Back to the top of the list.
+      await tester.dragFrom(const Offset(160, 300), const Offset(0, 1500));
+      await settle(tester);
       await tap(tester, find.text(text.editShop));
       await formPage('edit-shop');
       await back();

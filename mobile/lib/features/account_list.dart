@@ -76,30 +76,39 @@ class AccountList extends StatelessWidget {
               background: AppColors.goodSoft,
             ),
           Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
               children: [
-                Text(title, style: theme.titleMedium),
-                Text(formatDate(entry.at), style: theme.bodySmall),
-                if (entry.note.isNotEmpty)
-                  Text(entry.note, style: theme.bodySmall),
-                if (entry.isVoided)
-                  Text(
-                    text.voided(entry.voidReason),
-                    style: theme.bodySmall?.copyWith(color: AppColors.error),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.titleMedium),
+                    Text(formatDate(entry.at), style: theme.bodySmall),
+                    if (entry.note.isNotEmpty)
+                      Text(entry.note, style: theme.bodySmall),
+                    if (entry.isVoided)
+                      Text(
+                        text.voided(entry.voidReason),
+                        style: theme.bodySmall?.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  '${entry.isBill ? '+' : '−'} ${formatMoney(entry.amount)}',
+                  style: theme.titleMedium?.copyWith(
+                    color: entry.isBill || entry.isVoided
+                        ? null
+                        : AppColors.good,
+                    decoration: entry.isVoided
+                        ? TextDecoration.lineThrough
+                        : null,
                   ),
+                ),
               ],
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: FitText(
-              '${entry.isBill ? '+' : '−'} ${formatMoney(entry.amount)}',
-              style: theme.titleMedium?.copyWith(
-                color: entry.isBill || entry.isVoided ? null : AppColors.good,
-                decoration: entry.isVoided ? TextDecoration.lineThrough : null,
-              ),
             ),
           ),
         ],

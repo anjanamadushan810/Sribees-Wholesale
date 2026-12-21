@@ -59,38 +59,44 @@ class _ShopCard extends StatelessWidget {
         children: [
           IconTile.name(shop.shopName),
           Expanded(
-            flex: 3,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
               children: [
-                Text(shop.shopName, style: theme.titleMedium),
-                if (shop.ownerName.isNotEmpty)
-                  Text(shop.ownerName, style: theme.bodySmall),
-                if (!shop.isActive) ...[
-                  const SizedBox(height: 4),
-                  Pill(text.disabled),
-                ],
-              ],
-            ),
-          ),
-          Expanded(
-            flex: 2,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  balance > 0
-                      ? text.owes
-                      : balance == 0
-                      ? text.noDebt
-                      : text.paidAhead,
-                  textAlign: TextAlign.end,
-                  style: theme.labelMedium?.copyWith(
-                    color: balance > 0 ? AppColors.waiting : AppColors.good,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(shop.shopName, style: theme.titleMedium),
+                    if (shop.ownerName.isNotEmpty)
+                      Text(shop.ownerName, style: theme.bodySmall),
+                    if (!shop.isActive) ...[
+                      const SizedBox(height: 4),
+                      Pill(text.disabled),
+                    ],
+                  ],
                 ),
-                if (balance != 0)
-                  FitText(formatMoney(balance.abs()), style: theme.titleMedium),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      balance > 0
+                          ? text.owes
+                          : balance == 0
+                          ? text.noDebt
+                          : text.paidAhead,
+                      style: theme.labelMedium?.copyWith(
+                        color: balance > 0 ? AppColors.waiting : AppColors.good,
+                      ),
+                    ),
+                    if (balance != 0)
+                      Text(
+                        formatMoney(balance.abs()),
+                        style: theme.titleMedium,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
