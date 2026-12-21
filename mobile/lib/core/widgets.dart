@@ -591,6 +591,32 @@ class ProductPhoto extends StatelessWidget {
   }
 }
 
+/// "400 g  70 in stock". The colour warns when little is left.
+class SizeAndStock extends StatelessWidget {
+  const SizeAndStock({super.key, required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.text;
+    final theme = Theme.of(context).textTheme;
+    final (label, color) = product.stock == 0
+        ? (text.outOfStock, AppColors.error)
+        : (
+            text.inStock('${product.stock}'),
+            product.isLow ? AppColors.waiting : AppColors.good,
+          );
+    return Wrap(
+      spacing: 10,
+      children: [
+        Text(product.sizeText, style: theme.bodySmall),
+        Text(label, style: theme.labelMedium?.copyWith(color: color)),
+      ],
+    );
+  }
+}
+
 /// A label on the left and a value on the right.
 class ValueRow extends StatelessWidget {
   const ValueRow(

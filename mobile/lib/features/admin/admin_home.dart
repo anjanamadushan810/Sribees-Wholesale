@@ -99,18 +99,11 @@ class _Orders extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = context.text;
-    final pending = ref.watch(_pendingProvider);
     return DefaultTabController(
       length: 3,
       child: Column(
         children: [
-          AppTabBar(
-            labels: [
-              pending > 0 ? '${text.toDeliver} ($pending)' : text.toDeliver,
-              text.delivered,
-              text.cancelled,
-            ],
-          ),
+          AppTabBar(labels: [text.toDeliver, text.delivered, text.cancelled]),
           Expanded(
             child: TabBarView(
               children: [

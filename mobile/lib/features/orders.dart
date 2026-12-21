@@ -35,7 +35,8 @@ class OrderList extends StatelessWidget {
       details: [if (showShop) order.number, context.when(order.createdAt)],
       contents: [
         for (final item in order.items)
-          '${item.name} × ${item.delivered ?? item.ordered}',
+          // Spaces that do not break keep the number with its product.
+          '${item.name}\u00A0×\u00A0${item.delivered ?? item.ordered}',
       ].join(', '),
       amount: order.total,
       // A list of one status does not repeat it on every card.
@@ -54,6 +55,7 @@ class RecordCard extends StatelessWidget {
     required this.amount,
     required this.onTap,
     this.contents,
+    this.contentsColor,
     this.status,
   });
 
@@ -61,6 +63,7 @@ class RecordCard extends StatelessWidget {
 
   /// One more line: what was ordered, or what is left to pay.
   final String? contents;
+  final Color? contentsColor;
   final String? status;
   final List<String> details;
   final int amount;
@@ -90,7 +93,14 @@ class RecordCard extends StatelessWidget {
             ],
           ),
           if (contents case final contents? when contents.isNotEmpty)
-            Text(contents, maxLines: 2, overflow: TextOverflow.ellipsis),
+            Text(
+              contents,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: contentsColor == null
+                  ? theme.bodyMedium
+                  : theme.titleSmall?.copyWith(color: contentsColor),
+            ),
           if (status case final status?)
             Wrap(
               alignment: WrapAlignment.spaceBetween,

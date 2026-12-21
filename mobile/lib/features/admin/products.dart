@@ -61,30 +61,16 @@ class _ProductCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(product.name, style: theme.titleMedium),
-                Text(product.sizeText, style: theme.bodySmall),
+                SizeAndStock(product: product),
                 Text(formatMoney(product.shopPrice), style: theme.titleMedium),
                 Text(
                   text.sellAt(formatMoney(product.mrp)),
                   style: theme.bodySmall,
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    if (product.stock == 0)
-                      Pill(
-                        text.outOfStock,
-                        color: AppColors.error,
-                        background: AppColors.errorSoft,
-                      )
-                    else if (product.isLow)
-                      Pill.waiting(text.inStock('${product.stock}'))
-                    else
-                      Pill.good(text.inStock('${product.stock}')),
-                    if (!product.isActive) Pill(text.hidden),
-                  ],
-                ),
+                if (!product.isActive) ...[
+                  const SizedBox(height: 6),
+                  Pill(text.hidden),
+                ],
               ],
             ),
           ),
@@ -243,7 +229,11 @@ class _ProductFormState extends ConsumerState<ProductForm> {
               spacing: 14,
               children: [
                 if (_photo == null)
-                  ProductPhoto(path: product?.photoUrl, size: 108)
+                  ProductPhoto(
+                    path: product?.photoUrl,
+                    name: product?.name ?? '',
+                    size: 108,
+                  )
                 else
                   ClipRRect(
                     borderRadius: BorderRadius.circular(12),

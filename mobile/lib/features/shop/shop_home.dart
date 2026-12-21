@@ -261,26 +261,16 @@ class ProductRow extends ConsumerWidget {
                       product.name,
                       style: theme.titleMedium?.copyWith(color: faded),
                     ),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        Text(product.sizeText, style: theme.bodySmall),
-                        if (inCart)
-                          Text(
-                            formatMoney(product.shopPrice),
-                            style: theme.bodySmall,
-                          )
-                        else if (!soldOut)
-                          Text(
-                            text.inStock('${product.stock}'),
-                            style: theme.labelMedium?.copyWith(
-                              color: product.isLow
-                                  ? AppColors.waiting
-                                  : AppColors.good,
-                            ),
-                          ),
-                      ],
-                    ),
+                    if (inCart || soldOut)
+                      Text(
+                        [
+                          product.sizeText,
+                          if (inCart) formatMoney(product.shopPrice),
+                        ].join('  •  '),
+                        style: theme.bodySmall,
+                      )
+                    else
+                      SizeAndStock(product: product),
                   ],
                 ),
               ),

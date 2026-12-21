@@ -27,6 +27,7 @@ class BillList extends StatelessWidget {
       contents: bill.status == 'partly_paid'
           ? context.text.billDue(formatMoney(bill.due))
           : null,
+      contentsColor: AppColors.waiting,
       amount: bill.total,
       status: bill.status,
       onTap: () => context.open<void>(BillScreen(billId: bill.id)),
