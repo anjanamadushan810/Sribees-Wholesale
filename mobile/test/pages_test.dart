@@ -56,8 +56,10 @@ void main() {
         });
       }
 
-      void back() =>
-          tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      Future<void> back() async {
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await settle(tester);
+      }
 
       /// A page with inputs must also fit above the keyboard.
       Future<void> formPage(String title) async {
@@ -108,7 +110,7 @@ void main() {
       await page('products-with-cart');
       await tap(tester, find.text('2'));
       await formPage('quantity');
-      back();
+      await back();
       await openTab(text.cart);
       await formPage('cart');
       await tap(tester, find.widgetWithText(FilledButton, text.placeOrder));
@@ -117,7 +119,7 @@ void main() {
       await page('orders');
       await tap(tester, find.textContaining('O-').first);
       await page('order');
-      back();
+      await back();
       await openTab(text.cart);
       await page('cart-empty');
       await openTab(text.orders);
@@ -125,15 +127,14 @@ void main() {
       await page('bills');
       await tap(tester, find.textContaining('B-').first);
       await page('bill');
-      back();
+      await back();
       await openTab(text.account);
       await page('account');
       await tap(tester, find.byIcon(Icons.settings_outlined));
       await page('settings');
       await tap(tester, find.text(text.changePassword));
       await formPage('change-password');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.text(text.logout));
       await tap(tester, find.text(text.yes));
 
@@ -147,16 +148,13 @@ void main() {
       await tap(tester, find.byIcon(Icons.remove).first);
       await tap(tester, find.text(text.paidPartial));
       await formPage('deliver-part');
-      back();
-      await settle(tester);
-      back();
-      await settle(tester);
+      await back();
+      await back();
       await openTab(text.shops);
       await page('admin-shops');
       await tap(tester, find.byType(FloatingActionButton));
       await formPage('new-shop');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.text('Kamal Traders'));
       await page('admin-shop');
       await tap(tester, find.text(text.receiveMoney));
@@ -166,41 +164,32 @@ void main() {
       await tap(tester, find.text(text.yes));
       await tap(tester, find.text(text.payment).first);
       await formPage('void-payment');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.text(text.editShop));
       await formPage('edit-shop');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.text(text.resetPassword));
       await formPage('reset-password');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.widgetWithText(Tab, text.bills));
       await tap(tester, find.text(text.oldDebt).first);
       await page('admin-bill');
       await tap(tester, find.widgetWithText(FilledButton, text.settle));
       await formPage('settle');
-      back();
-      await settle(tester);
-      back();
-      await settle(tester);
-      back();
-      await settle(tester);
+      await back();
+      await back();
+      await back();
       await openTab(text.products);
       await page('admin-products');
       await tap(tester, find.byType(FloatingActionButton));
       await formPage('new-product');
-      back();
-      await settle(tester);
+      await back();
       await tap(tester, find.textContaining('Soap'));
       await page('edit-product');
       await tap(tester, find.text(text.changeStock));
       await formPage('change-stock');
-      back();
-      await settle(tester);
-      back();
-      await settle(tester);
+      await back();
+      await back();
       await openTab(text.more);
       await page('admin-more');
     });
