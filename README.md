@@ -49,7 +49,7 @@ ends in `_test`.
 With `ONLINE_API_URL`, `ONLINE_TOKEN` and `ONLINE_BRANCH_ID` set, the shops order from the
 stock of one Sribees Online branch:
 
-- `python -m app.cli sync-online --every 60` copies the goods that are in stock. The shop
+- `python -m app.cli sync-online --every 30` copies the goods that are in stock. The shop
   price is what we paid for the newest delivery (Sribees Supply's base price).
 - An order takes its goods from Online's stock before it is accepted. Cancelled goods, and
   goods that were not delivered, go back by themselves.

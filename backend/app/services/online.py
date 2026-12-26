@@ -19,13 +19,14 @@ whatever a crash or a lost connection left at `taking` or `returning`.
 
 import logging
 import re
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
 import httpx
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -37,6 +38,7 @@ from app.services.stock import change_stock
 logger = logging.getLogger("uvicorn.error")
 
 GIVE_UP_AFTER = timedelta(minutes=2)  # far longer than an order waits for Online
+PHOTO_SECONDS = 20  # a round; slow photos must not hold up prices and stock
 SIZE_AT_END = re.compile(r"^(.*\S)\s*?[\s-](\d{1,5}(?:\.\d{1,2})?)\s?(kg|g|ml|l)$", re.IGNORECASE)
 
 
@@ -74,7 +76,7 @@ def new_client() -> httpx.Client:
 
 def new_photo_client() -> httpx.Client:
     """Photos are public: this one never carries the token."""
-    return httpx.Client(timeout=15, follow_redirects=True)
+    return httpx.Client(timeout=5, follow_redirects=True)
 
 
 def _call(method: str, path: str, **kwargs: Any) -> httpx.Response:
@@ -117,6 +119,17 @@ def confirm(db: Session, order_id: uuid.UUID) -> None:
         raise OnlineProblem("the goods were given back already")
 
 
+def give_up(order_id: uuid.UUID) -> None:
+    """The order is refused, but Online may have its goods: they go back in the next round."""
+    with SessionLocal() as own:
+        own.execute(
+            update(OnlineHold)
+            .where(OnlineHold.id == order_id, OnlineHold.status == "taking")
+            .values(status="returning")
+        )
+        own.commit()
+
+
 def give_back(db: Session, order_id: uuid.UUID, goods: dict[str, int] | None = None) -> None:
     """Note, in the caller's transaction, that goods go back. None means all of them."""
     lines = None if goods is None else [line_for(key, qty) for key, qty in goods.items()]
@@ -154,7 +167,7 @@ def send_returns() -> int:
 
 
 def drop_lost_orders() -> None:
-    """Goods taken for an order that was never saved (a crash or a lost answer) go back."""
+    """Goods taken for an order that was never saved (a crash) go back."""
     with SessionLocal() as db:
         db.execute(
             update(OnlineHold)
@@ -224,16 +237,20 @@ def sync_products() -> dict[str, int]:
 def sync_photos(urls: dict[str, str | None]) -> int:
     with SessionLocal() as db:
         rows = db.execute(
-            select(Product.id, Product.online_key, Product.online_photo_url).where(
-                Product.online_key.in_(urls)
-            )
+            select(Product.id, Product.online_key, Product.online_photo_url)
+            .where(Product.online_key.in_(urls))
+            # so that a few broken photos cannot keep the others waiting for ever
+            .order_by(func.random())
         ).all()
     copied = 0
+    until = time.monotonic() + PHOTO_SECONDS
     with new_photo_client() as client:
         for product_id, key, copied_url in rows:
             url = urls[key]
             if not url or url == copied_url:
                 continue
+            if time.monotonic() > until:
+                break  # the rest in the next round
             try:
                 answer = client.get(url)
                 answer.raise_for_status()

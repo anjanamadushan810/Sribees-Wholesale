@@ -239,16 +239,31 @@ def test_goods_of_an_order_that_was_never_saved_go_back(
     refused = place(shop, (soap, 6), status=409)
 
     assert refused["detail"]["code"] == "online_unavailable"
-    assert (shelf.stock[SOAP], holds(db), db.scalar(select(Order.id))) == (4, ["taking"], None)
+    assert (shelf.stock[SOAP], holds(db), db.scalar(select(Order.id))) == (4, ["returning"], None)
     shelf.lose_answers = False
-    online.run_once()
-    assert holds(db) == ["taking"]  # too early: the order may still be on its way
-    db.execute(update(OnlineHold).values(created_at=datetime.now(UTC) - timedelta(minutes=5)))
-    db.commit()
     online.run_once()
     assert (shelf.stock[SOAP], holds(db)) == (10, ["returned"])
     assert products(shop)["Sunlight Soap"]["stock_qty"] == 10
     check_books(admin)
+
+
+def test_goods_taken_before_a_crash_go_back(shelf: FakeOnline, db: Session) -> None:
+    online.take(uuid.uuid4(), [online.line_for(SOAP, 6)])  # and then the API stopped
+
+    online.run_once()
+    assert (shelf.stock[SOAP], holds(db)) == (4, ["taking"])  # too early: it may be on its way
+    db.execute(update(OnlineHold).values(created_at=datetime.now(UTC) - timedelta(minutes=5)))
+    db.commit()
+    online.run_once()
+    assert (shelf.stock[SOAP], holds(db)) == (10, ["returned"])
+
+
+def test_slow_photos_wait_for_the_next_round(
+    shop: Api, shelf: FakeOnline, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(online, "PHOTO_SECONDS", -1)
+    assert online.run_once()["photos"] == 0
+    assert products(shop)["Sunlight Soap"]["stock_qty"] == 10
 
 
 def test_a_cancel_waits_while_online_is_down(

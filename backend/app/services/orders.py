@@ -132,6 +132,7 @@ def take_online(
             ],
         ) from short
     except online.OnlineProblem as problem:
+        online.give_up(order_id)
         online.logger.error("Order %s refused: %s", order_id, problem)
         raise OrderProblem("online_unavailable") from problem
 

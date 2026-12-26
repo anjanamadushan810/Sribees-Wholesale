@@ -9,6 +9,8 @@ x-app: &app
   image: ${WHOLESALE_IMAGE:?set WHOLESALE_IMAGE}
   restart: unless-stopped
   env_file: .env
+  environment:
+    MEDIA_ROOT: /media-files # the volume below, whatever .env says
   volumes:
     - media:/media-files
   depends_on:
@@ -42,7 +44,7 @@ services:
   # Copies products, prices and stock from Sribees Online, and gives goods back to it.
   sync:
     <<: *app
-    command: ["python", "-m", "app.cli", "sync-online", "--every", "60"]
+    command: ["python", "-m", "app.cli", "sync-online", "--every", "30"]
     healthcheck:
       disable: true # the image's check calls the API
     networks: [internal, edge]
