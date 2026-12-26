@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -13,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -70,24 +72,34 @@ class Product(Base):
     __table_args__ = (
         CheckConstraint("size_value > 0"),
         CheckConstraint("size_unit IN ('g', 'kg', 'ml', 'l')"),
+        CheckConstraint("(size_value IS NULL) = (size_unit IS NULL)"),
         CheckConstraint("shop_price > 0"),
         CheckConstraint("mrp > 0"),
         CheckConstraint("stock_qty >= 0"),
     )
 
     name: Mapped[str]
-    size_value: Mapped[Decimal]
-    size_unit: Mapped[str]
+    size_value: Mapped[Decimal | None]
+    size_unit: Mapped[str | None]
     photo_path: Mapped[str | None]
     shop_price: Mapped[Decimal]
     mrp: Mapped[Decimal]
     stock_qty: Mapped[int] = mapped_column(default=0, server_default=text("0"))
     is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
     client_request_id: Mapped[uuid.UUID | None] = mapped_column(unique=True)
+    # Set for goods of Sribees Online: "<product id>:<variant id or nothing>".
+    online_key: Mapped[str | None] = mapped_column(unique=True)
+    online_photo_url: Mapped[str | None]
+
+    @property
+    def is_online(self) -> bool:
+        return self.online_key is not None
 
     @property
     def size_text(self) -> str:
-        """For example "500 g" or "1.5 l"."""
+        """For example "500 g" or "1.5 l"; empty when the name says it all."""
+        if self.size_value is None:
+            return ""
         return f"{self.size_value.normalize():f} {self.size_unit}"
 
     @property
@@ -154,7 +166,10 @@ class StockMovement(Base):
     __tablename__ = "stock_movements"
     __table_args__ = (
         CheckConstraint("change <> 0"),
-        CheckConstraint("reason IN ('initial', 'adjust', 'order', 'cancel', 'short_return')"),
+        CheckConstraint(
+            "reason IN ('initial', 'adjust', 'order', 'cancel', 'short_return', 'online')"
+        ),
+        CheckConstraint("(reason = 'online') = (user_id IS NULL)"),
         UniqueConstraint("product_id", "client_request_id"),
     )
 
@@ -162,9 +177,20 @@ class StockMovement(Base):
     change: Mapped[int]
     reason: Mapped[str]
     order_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("orders.id"))
-    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    # Empty when the sync with Sribees Online changed it.
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     # Only for changes typed by the admin; an order has its own id.
     client_request_id: Mapped[uuid.UUID | None]
+
+
+class OnlineHold(Base):
+    """The goods an order took from Sribees Online; it has the order's id."""
+
+    __tablename__ = "online_holds"
+    __table_args__ = (CheckConstraint("status IN ('taking', 'taken', 'returning', 'returned')"),)
+
+    status: Mapped[str] = mapped_column(index=True)
+    give_back: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class Bill(Base):

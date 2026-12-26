@@ -26,6 +26,7 @@ FakeServer _filledServer() {
       ('noodles', 'නූඩ්ල්ස් Noodles', '75 g', '105.00', '130.00', 5),
       ('oil', 'පොල් තෙල් Coconut Oil', '1 l', '820.00', '950.00', 34),
       ('soap', 'සබන් Soap', '100 g', '120.00', '150.00', 138),
+      ('online', 'Nail Polish 8ml - Red', '', '96.50', '150.00', 90),
     ])
       {
         ...product(stock: stock),
@@ -34,6 +35,7 @@ FakeServer _filledServer() {
         'size_text': size,
         'shop_price': price,
         'mrp': mrp,
+        'is_online': id == 'online',
       },
   ];
   List<Json> items({int? delivered}) => [

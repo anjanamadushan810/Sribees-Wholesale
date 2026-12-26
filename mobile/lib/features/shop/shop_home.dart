@@ -264,7 +264,7 @@ class ProductRow extends ConsumerWidget {
                     if (inCart || soldOut)
                       Text(
                         [
-                          product.sizeText,
+                          if (product.sizeText.isNotEmpty) product.sizeText,
                           if (inCart) formatMoney(product.shopPrice),
                         ].join('  •  '),
                         style: theme.bodySmall,

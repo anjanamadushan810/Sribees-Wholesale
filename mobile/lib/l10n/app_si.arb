@@ -139,6 +139,8 @@
   "errorOrderClosed": "මේ ඕඩර් එක දැනටමත් දීලා හරි අවලංගු කරලා හරි",
   "errorNothingDelivered": "දෙන ගාණ ඔක්කොම 0 යි. ඒ වෙනුවට ඕඩර් එක අවලංගු කරන්න.",
   "errorNotEnoughStock": "ස්ටොක් එකේ ඒ තරම් නෑ",
+  "errorOnlineUnavailable": "දැන් ස්ටොක් පරීක්ෂා කරන්න බැහැ. මිනිත්තුවකින් නැවත උත්සාහ කරන්න.",
+  "managedOnline": "නම, පින්තූරය, මිල සහ ස්ටොක් Sribees Online එකෙන් එනවා",
   "errorBillAlreadyPaid": "මේ බිල දැනටමත් ගෙවලා",
   "errorAmountChanged": "බිලේ ඉතුරු ගාණ වෙනස් වෙලා. ආයෙත් බලන්න.",
   "errorDateInFuture": "ඉස්සරහට තියෙන දිනයක් දාන්න බෑ",

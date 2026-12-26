@@ -2,7 +2,7 @@ import uuid
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -11,6 +11,7 @@ from app.api.deps import CurrentAdmin, CurrentShop, CurrentUser, Db, Limit, Offs
 from app.api.errors import api_error, not_found
 from app.api.schemas import Money, OptionalText, OrderOut, Page
 from app.models import Order, User
+from app.services import online
 from app.services.orders import (
     CartLine,
     DeliveredLine,
@@ -114,18 +115,28 @@ def read_order(order_id: uuid.UUID, user: CurrentUser, db: Db) -> OrderOut:
 
 
 @router.post("/{order_id}/cancel")
-def cancel(order_id: uuid.UUID, admin: CurrentAdmin, db: Db) -> OrderOut:
+def cancel(
+    order_id: uuid.UUID, admin: CurrentAdmin, db: Db, afterwards: BackgroundTasks
+) -> OrderOut:
     order = get_order(db, order_id, admin)
     try:
         cancel_order(db, order, admin)
     except OrderProblem as problem:
         raise refused(problem) from problem
     db.commit()
+    if online.enabled():
+        afterwards.add_task(online.send_returns)
     return OrderOut.model_validate(order)
 
 
 @router.post("/{order_id}/deliver")
-def deliver(order_id: uuid.UUID, body: DeliverIn, admin: CurrentAdmin, db: Db) -> OrderOut:
+def deliver(
+    order_id: uuid.UUID,
+    body: DeliverIn,
+    admin: CurrentAdmin,
+    db: Db,
+    afterwards: BackgroundTasks,
+) -> OrderOut:
     order = get_order(db, order_id, admin)
     lines = [
         DeliveredLine(item.item_id, item.qty, item.return_rest_to_stock) for item in body.items
@@ -136,4 +147,6 @@ def deliver(order_id: uuid.UUID, body: DeliverIn, admin: CurrentAdmin, db: Db) -
     except OrderProblem as problem:
         raise refused(problem) from problem
     db.commit()
+    if online.enabled():
+        afterwards.add_task(online.send_returns)
     return OrderOut.model_validate(order)

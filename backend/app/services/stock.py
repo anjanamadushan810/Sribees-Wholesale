@@ -10,7 +10,7 @@ def change_stock(
     product: Product,
     change: int,
     reason: str,
-    user_id: uuid.UUID,
+    user_id: uuid.UUID | None,
     order_id: uuid.UUID | None = None,
     client_request_id: uuid.UUID | None = None,
 ) -> None:

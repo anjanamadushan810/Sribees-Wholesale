@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, UploadFile
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import CurrentAdmin, CurrentUser, Db, Limit, Offset
@@ -50,6 +50,14 @@ def lock_product(db: Session, product_id: uuid.UUID) -> Product:
     return product
 
 
+def lock_own_product(db: Session, product_id: uuid.UUID) -> Product:
+    """Online decides the name, photo, price and stock of its goods; the sync brings them."""
+    product = lock_product(db, product_id)
+    if product.is_online:
+        raise api_error(409, "managed_online")
+    return product
+
+
 @router.get("")
 def list_products(
     user: CurrentUser,
@@ -62,6 +70,8 @@ def list_products(
     products = select(Product)
     if user.role != "admin" or not include_inactive:
         products = products.where(Product.is_active)
+    if user.role != "admin":  # goods of Online are shown while there are any
+        products = products.where(or_(Product.online_key.is_(None), Product.stock_qty > 0))
     for word in search.split():
         products = products.where(Product.name.icontains(word, autoescape=True))
     total = db.scalar(select(func.count()).select_from(products.subquery()))
@@ -88,8 +98,10 @@ def create_product(body: ProductIn, admin: CurrentAdmin, db: Db) -> ProductOut:
 def update_product(
     product_id: uuid.UUID, body: ProductPatch, _: CurrentAdmin, db: Db
 ) -> ProductOut:
-    product = lock_product(db, product_id)
-    for field, value in body.model_dump(exclude_none=True).items():
+    changes = body.model_dump(exclude_none=True)
+    lock = lock_product if changes.keys() <= {"is_active"} else lock_own_product
+    product = lock(db, product_id)
+    for field, value in changes.items():
         setattr(product, field, value)
     db.commit()
     return ProductOut.model_validate(product)
@@ -100,7 +112,7 @@ def set_photo(product_id: uuid.UUID, file: UploadFile, _: CurrentAdmin, db: Db) 
     data = file.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise api_error(413, "photo_too_large")
-    product = lock_product(db, product_id)
+    product = lock_own_product(db, product_id)
     try:
         new_photo = save_photo(data)
     except ValueError as error:
@@ -114,7 +126,7 @@ def set_photo(product_id: uuid.UUID, file: UploadFile, _: CurrentAdmin, db: Db) 
 @router.post("/{product_id}/stock")
 def adjust_stock(product_id: uuid.UUID, body: StockIn, admin: CurrentAdmin, db: Db) -> ProductOut:
     """Add new goods (positive) or take away lost or damaged ones (negative)."""
-    product = lock_product(db, product_id)
+    product = lock_own_product(db, product_id)
     already_done = db.scalar(
         select(StockMovement.id).where(
             StockMovement.product_id == product_id,

@@ -228,7 +228,10 @@ class _DeliverScreenState extends ConsumerState<DeliverScreen> {
         children: [
           Text(item.name, style: theme.titleMedium),
           Text(
-            '${item.sizeText}  •  ${formatMoney(item.unitPrice)}',
+            [
+              if (item.sizeText.isNotEmpty) item.sizeText,
+              formatMoney(item.unitPrice),
+            ].join('  •  '),
             style: theme.bodySmall,
           ),
           const SizedBox(height: 8),

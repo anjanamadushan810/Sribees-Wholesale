@@ -44,6 +44,24 @@ the database. To move to another PostgreSQL server, change `DATABASE_URL`, run
 `pytest` empties the database it runs against, so it only accepts one whose name
 ends in `_test`.
 
+## Goods of Sribees Online
+
+With `ONLINE_API_URL`, `ONLINE_TOKEN` and `ONLINE_BRANCH_ID` set, the shops order from the
+stock of one Sribees Online branch:
+
+- `python -m app.cli sync-online --every 60` copies the goods that are in stock. The shop
+  price is what we paid for the newest delivery (Sribees Supply's base price).
+- An order takes its goods from Online's stock before it is accepted. Cancelled goods, and
+  goods that were not delivered, go back by themselves.
+- Online decides the name, photo, price and stock. The admin can only hide such a product.
+
+How it stays right when a connection is lost: `backend/app/services/online.py`.
+
+## Production
+
+`backend/deploy/` runs on the Sribees server beside Sribees Online, with its own database.
+The app's server address is `https://api.sribeesonline.com/wholesale`.
+
 ## Run the app
 
 Needs Flutter 3.47.6 and an Android phone or emulator.

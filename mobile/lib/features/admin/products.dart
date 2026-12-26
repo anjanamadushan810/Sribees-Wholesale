@@ -51,7 +51,11 @@ class _ProductCard extends StatelessWidget {
     final theme = Theme.of(context).textTheme;
     return AppCard(
       padding: const EdgeInsets.all(12),
-      onTap: () => context.open<void>(ProductForm(product: product)),
+      onTap: () => context.open<void>(
+        product.isOnline
+            ? OnlineProductPage(product: product)
+            : ProductForm(product: product),
+      ),
       child: Row(
         spacing: 12,
         children: [
@@ -81,6 +85,84 @@ class _ProductCard extends StatelessWidget {
   }
 }
 
+/// Goods of Sribees Online: the admin only decides whether shops see them.
+class OnlineProductPage extends ConsumerStatefulWidget {
+  const OnlineProductPage({super.key, required this.product});
+
+  final Product product;
+
+  @override
+  ConsumerState<OnlineProductPage> createState() => _OnlineProductPageState();
+}
+
+class _OnlineProductPageState extends ConsumerState<OnlineProductPage> {
+  final _form = GlobalKey<FormState>();
+  late bool _isActive = widget.product.isActive;
+
+  Future<void> _save() async {
+    await ref
+        .read(dataVersionProvider.notifier)
+        .afterwards(
+          ref.read(apiProvider).patch('/products/${widget.product.id}', {
+            'is_active': _isActive,
+          }),
+        );
+    if (!mounted) return;
+    context.showMessage(context.text.saved);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = context.text;
+    final product = widget.product;
+    final theme = Theme.of(context).textTheme;
+    return FormPage(
+      title: text.editProduct,
+      formKey: _form,
+      bottom: ActionButton(label: text.save, onPressed: _save),
+      children: [
+        FormSection(
+          title: text.details,
+          children: [
+            Row(
+              spacing: 14,
+              children: [
+                ProductPhoto(
+                  path: product.photoUrl,
+                  name: product.name,
+                  size: 108,
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(product.name, style: theme.titleMedium),
+                      SizeAndStock(product: product),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            ValueRow(text.shopPrice, formatMoney(product.shopPrice)),
+            ValueRow(text.mrp, formatMoney(product.mrp)),
+            Text(text.managedOnline, style: theme.bodySmall),
+          ],
+        ),
+        AppCard(
+          margin: EdgeInsets.zero,
+          padding: EdgeInsets.zero,
+          child: SwitchListTile(
+            value: _isActive,
+            onChanged: (value) => setState(() => _isActive = value),
+            title: Text(text.showInApp),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class ProductForm extends ConsumerStatefulWidget {
   const ProductForm({super.key, this.product});
 
@@ -100,9 +182,9 @@ class _ProductFormState extends ConsumerState<ProductForm> {
   final _stockChangeId = RequestId();
   late final _name = TextEditingController(text: _product?.name);
   late final _size = TextEditingController(
-    text: _product == null
+    text: _product?.sizeValue == null
         ? null
-        : moneyForApi(parseMoney(_product!.sizeValue))
+        : moneyForApi(parseMoney(_product!.sizeValue!))
               .replaceFirst(RegExp(r'\.00$'), ''),
   );
   late final _shopPrice = TextEditingController(

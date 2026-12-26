@@ -80,6 +80,8 @@
   "errorOrderClosed": "This order was already delivered or cancelled",
   "errorNothingDelivered": "Nothing is given. Cancel the order instead.",
   "errorNotEnoughStock": "There is not that much in stock",
+  "errorOnlineUnavailable": "Stock cannot be checked right now. Try again in a minute.",
+  "managedOnline": "Name, photo, price and stock come from Sribees Online",
   "errorBillAlreadyPaid": "This bill is already paid",
   "errorAmountChanged": "The amount owed has changed. Check it again.",
   "errorDateInFuture": "The date cannot be in the future",

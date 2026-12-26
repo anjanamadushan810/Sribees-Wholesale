@@ -53,6 +53,8 @@ String errorText(AppText text, Object error) => switch (error) {
     'cart_problems' => text.cartNeedsChanges,
     'nothing_delivered' => text.errorNothingDelivered,
     'not_enough_stock' => text.errorNotEnoughStock,
+    'online_unavailable' => text.errorOnlineUnavailable,
+    'managed_online' => text.managedOnline,
     'bill_already_paid' => text.errorBillAlreadyPaid,
     'amount_changed' => text.errorAmountChanged,
     'date_in_future' => text.errorDateInFuture,
@@ -604,7 +606,8 @@ class SizeAndStock extends StatelessWidget {
     return Wrap(
       spacing: 10,
       children: [
-        Text(product.sizeText, style: theme.bodySmall),
+        if (product.sizeText.isNotEmpty)
+          Text(product.sizeText, style: theme.bodySmall),
         Text(label, style: theme.labelMedium?.copyWith(color: color)),
       ],
     );

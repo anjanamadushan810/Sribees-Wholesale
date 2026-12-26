@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Bill, Order, OrderItem, Product, User
+from app.services import online
 from app.services.billing import add_payment, apply_credit, bill_due, lock_shop
 from app.services.stock import change_stock
 
@@ -84,7 +85,9 @@ def place_order(
     if sum(line.shop_price * line.qty for line in lines) > MAX_TOTAL:
         raise OrderProblem("order_too_large")
 
-    order = Order(shop_id=shop.id, note=note, client_request_id=client_request_id)
+    order_id = uuid.uuid4()
+    take_online(db, order_id, lines, products)
+    order = Order(id=order_id, shop_id=shop.id, note=note, client_request_id=client_request_id)
     db.add(order)
     db.flush()
     for line in lines:
@@ -105,11 +108,40 @@ def place_order(
     return order
 
 
+def take_online(
+    db: Session, order_id: uuid.UUID, lines: list[CartLine], products: dict[uuid.UUID, Product]
+) -> None:
+    """Take the goods that belong to Sribees Online. It may have less than our copy says."""
+    keys = {products[line.product_id].online_key: line for line in lines}
+    keys.pop(None, None)
+    if not keys:
+        return
+    try:
+        online.take(order_id, [online.line_for(key, line.qty) for key, line in keys.items()])
+        online.confirm(db, order_id)
+    except online.OnlineShort as short:
+        raise OrderProblem(
+            "cart_problems",
+            items=[
+                {
+                    "product_id": str(keys[key].product_id),
+                    "reason": "not_enough_stock" if left else "unavailable",
+                    **({"stock_qty": left} if left else {}),
+                }
+                for key, left in short.stock.items()
+            ],
+        ) from short
+    except online.OnlineProblem as problem:
+        online.logger.error("Order %s refused: %s", order_id, problem)
+        raise OrderProblem("online_unavailable") from problem
+
+
 def cancel_order(db: Session, order: Order, admin: User) -> None:
     lock_pending_order(db, order)
     products = lock_products(db, {item.product_id for item in order.items})
     for item in order.items:
         change_stock(db, products[item.product_id], item.qty_ordered, "cancel", admin.id, order.id)
+    online.give_back(db, order.id)
     order.status = "cancelled"
     order.cancelled_at = datetime.now(UTC)
 
@@ -132,6 +164,7 @@ def deliver_order(
 
     products = lock_products(db, {item.product_id for item in order.items})
     total = Decimal(0)
+    back: dict[str, int] = {}
     for item in order.items:
         line = delivered[item.id]
         item.qty_delivered = line.qty
@@ -140,6 +173,10 @@ def deliver_order(
             rest = item.qty_ordered - line.qty
             product = products[item.product_id]
             change_stock(db, product, rest, "short_return", admin.id, order.id)
+            if rest and product.online_key:
+                back[product.online_key] = rest
+    if back:
+        online.give_back(db, order.id, back)
     now = datetime.now(UTC)
     order.status = "delivered"
     order.delivered_at = now

@@ -167,6 +167,29 @@ void main() {
     );
   });
 
+  testWidgets('goods of Sribees Online can only be hidden', (tester) async {
+    final soap = {
+      ...product(),
+      'size_value': null,
+      'size_unit': null,
+      'size_text': '',
+      'is_online': true,
+    };
+    server
+      ..on('GET /products', page([soap]))
+      ..on('PATCH /products/soap', {...soap, 'is_active': false});
+    await startApp(tester, server, loggedIn: user(admin: true));
+    await tap(tester, find.text('Products'));
+    await tap(tester, find.text('Soap'));
+
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.text('Change stock'), findsNothing);
+    await tap(tester, find.byType(SwitchListTile));
+    await tap(tester, find.text('Save'));
+
+    expect(server.sent('PATCH /products/soap').single, {'is_active': false});
+  });
+
   testWidgets('a retried stock change counts once, the next one counts again', (
     tester,
   ) async {

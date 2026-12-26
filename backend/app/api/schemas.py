@@ -41,14 +41,15 @@ class UserOut(Output):
 class ProductOut(Output):
     id: uuid.UUID
     name: str
-    size_value: Decimal
-    size_unit: str
+    size_value: Decimal | None
+    size_unit: str | None
     size_text: str
     photo_url: str | None
     shop_price: MoneyOut
     mrp: MoneyOut
     stock_qty: int
     is_active: bool
+    is_online: bool
 
 
 class ShopOut(UserOut):

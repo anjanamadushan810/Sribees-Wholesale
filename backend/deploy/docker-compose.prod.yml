@@ -1,0 +1,86 @@
+# Sribees Wholesale, production, beside Sribees Online on the same server
+# (/opt/sribees-wholesale-prod). It has its own database: Online's has other tables with
+# the same names. No port is published: Caddy proxies https://api.sribeesonline.com/wholesale/
+# to `sribees-wholesale-prod-api`, and Online is reached by container name, because its
+# /internal routes refuse anything that came through Caddy.
+name: sribees-wholesale-prod
+
+x-app: &app
+  image: ${WHOLESALE_IMAGE:?set WHOLESALE_IMAGE}
+  restart: unless-stopped
+  env_file: .env
+  volumes:
+    - media:/media-files
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wholesale
+      POSTGRES_USER: wholesale
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wholesale -d wholesale"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  api:
+    <<: *app
+    networks:
+      internal: {}
+      edge:
+        aliases: [sribees-wholesale-prod-api]
+
+  # Copies products, prices and stock from Sribees Online, and gives goods back to it.
+  sync:
+    <<: *app
+    command: ["python", "-m", "app.cli", "sync-online", "--every", "60"]
+    healthcheck:
+      disable: true # the image's check calls the API
+    networks: [internal, edge]
+
+  # The database and the photos, every night, kept for 14 days.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./backups:/backups
+      - media:/media-files:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        umask 077
+        while true; do
+          stamp=$$(date -u +%Y%m%dT%H%M%SZ)
+          pg_dump -h postgres -U wholesale -d wholesale -Fc -f /backups/part.dump \
+            && mv /backups/part.dump "/backups/wholesale-$$stamp.dump"
+          tar -czf /backups/part.tgz -C /media-files . \
+            && mv /backups/part.tgz "/backups/media-$$stamp.tgz"
+          find /backups -name 'wholesale-*.dump' -mtime +14 -delete
+          find /backups -name 'media-*.tgz' -mtime +14 -delete
+          sleep 86400
+        done
+    networks: [internal]
+
+volumes:
+  pgdata:
+  media:
+
+networks:
+  internal: {}
+  edge:
+    name: sribees_default
+    external: true

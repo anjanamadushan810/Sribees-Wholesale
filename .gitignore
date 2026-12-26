@@ -8,6 +8,9 @@ key.properties
 *service-account*.json
 *firebase-adminsdk*.json
 
+# Production values, kept on the owner's laptop only
+secrets.out/
+
 # Python
 __pycache__/
 *.py[cod]

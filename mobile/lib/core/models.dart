@@ -41,20 +41,27 @@ class Product {
   Product.fromJson(this.json)
     : id = json['id'] as String,
       name = json['name'] as String,
-      sizeValue = json['size_value'].toString(),
-      sizeUnit = json['size_unit'] as String,
+      sizeValue = json['size_value']?.toString(),
+      sizeUnit = json['size_unit'] as String?,
       sizeText = json['size_text'] as String,
       photoUrl = json['photo_url'] as String?,
       shopPrice = parseMoney(json['shop_price'] as String),
       mrp = parseMoney(json['mrp'] as String),
       stock = json['stock_qty'] as int,
-      isActive = json['is_active'] as bool;
+      isActive = json['is_active'] as bool,
+      isOnline = json['is_online'] as bool? ?? false;
 
   final Json json;
-  final String id, name, sizeValue, sizeUnit, sizeText;
+  final String id, name, sizeText;
+
+  /// Null when the name already says the size.
+  final String? sizeValue, sizeUnit;
   final String? photoUrl;
   final int shopPrice, mrp, stock;
   final bool isActive;
+
+  /// Name, photo, price and stock come from Sribees Online by themselves.
+  final bool isOnline;
 
   /// Nearly sold out.
   bool get isLow => stock <= 10;
