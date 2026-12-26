@@ -22,7 +22,8 @@ COPY app ./app
 # A fixed unprivileged user; it owns the photo folder, which is a volume.
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin wholesale \
     && install -d -o wholesale -g wholesale /media-files
-ENV MEDIA_ROOT=/media-files
+# PYTHONPATH: the `alembic` command does not look for `app` in the working directory.
+ENV MEDIA_ROOT=/media-files PYTHONPATH=/app
 USER wholesale
 
 EXPOSE 8000
